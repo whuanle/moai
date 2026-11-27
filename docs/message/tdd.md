@@ -24,11 +24,13 @@
 | @MSG-S18 | 浏览器直查 + E2E 回归：unread-count 按登录态统计（修复 Controller 内自建命令丢失 ContextUserId） | PASS（2026-11-01） |
 | @MSG-S19 | [ui/src/pages/account/__tests__/Messages.test.tsx](../../ui/src/pages/account/__tests__/Messages.test.tsx)（页头批量已读/全选批量删除只删已读·未读忽略/仅勾未读删除禁用/选择清空/默认 20 条/无全部已读按钮）+ 浏览器走查（勾选 2 条批量删除 44→42、全选气泡文案、页面级无滚动） | PASS 11/11（2026-11-02；ui typecheck 0、lint 0、vitest 全量 711/711） |
 
+| @MSG-S20 | `../moai_bi/local-dev/platform-message-e2e.mjs` + `MoAI.Message.Tests` | PASS 15/15 E2E、13/13消息回归（2026-11-27） |
+
 说明：
 
 - 前端实时链路联调中排障落定：`@microsoft/signalr` 默认 `withCredentials: true` 与后端 `AllowAnyOrigin` CORS 冲突（negotiate 瞬间 Failed to fetch），已按官方建议关闭（平台为 token 鉴权不依赖 cookie）；见 [SOP](./sop.md) 排障表。
 - MQ 场景（@MSG-S6~S8）经 RabbitMQ 管理 HTTP API 投递测试事件，管理口不可达时自动 SKIP（环境门控），其余用例不受影响。
-- 「落库→已读流转」的完整业务闭环需首个发送方模块接入后补 E2E 场景；当前发送链路由单测覆盖（无发送 API 可触发真实落库）。
+- 子系统发送API已覆盖真实落库与提醒（@MSG-S20）；已读/删除流转继续复用原读侧测试，不将提醒E2E当作全部状态流转覆盖。
 - 多实例跨节点推送（backplane）为部署级行为，验证步骤见 [SOP](./sop.md) 第 4 节。
 
 ## 回归入口

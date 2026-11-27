@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using MoAI.Message.Events;
 using MoAI.Message.Hubs;
 using MoAI.Message.Models;
+using MoAI.Message.Services;
 
 namespace MoAI.Message.Consumers;
 
@@ -23,16 +24,18 @@ public class MessagePushConsumer : IConsumer<MessagePushMessage>
 
     private readonly IHubContext<MoAIEventHub> _hubContext;
     private readonly ILogger<MessagePushConsumer> _logger;
+    private readonly IEnumerable<IUserEventSink> _userEventSinks;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MessagePushConsumer"/> class.
     /// </summary>
     /// <param name="hubContext">SignalR Hub 上下文.</param>
     /// <param name="logger">日志.</param>
-    public MessagePushConsumer(IHubContext<MoAIEventHub> hubContext, ILogger<MessagePushConsumer> logger)
+    public MessagePushConsumer(IHubContext<MoAIEventHub> hubContext, ILogger<MessagePushConsumer> logger, IEnumerable<IUserEventSink>? userEventSinks = null)
     {
         _hubContext = hubContext;
         _logger = logger;
+        _userEventSinks = userEventSinks ?? [];
     }
 
     /// <inheritdoc/>
@@ -52,6 +55,19 @@ public class MessagePushConsumer : IConsumer<MessagePushMessage>
 
         var userIds = message.UserIds.Select(x => x.ToString()).ToList();
         await _hubContext.Clients.Users(userIds).SendAsync(_target, item, CancellationToken.None);
+        foreach (var sink in _userEventSinks)
+        {
+            try
+            {
+                await sink.PushAsync(message.UserIds, item, CancellationToken.None);
+            }
+#pragma warning disable CA1031 // 旁路失败不影响原用户推送与已落库消息
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                _logger.LogError(ex, "用户事件旁路推送失败. Event={Event}", message.Event);
+            }
+        }
     }
 
     /// <inheritdoc/>

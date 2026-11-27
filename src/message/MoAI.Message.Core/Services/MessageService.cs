@@ -111,15 +111,18 @@ public class MessageService : IMessageService
         await _databaseContext.SaveChangesAsync(cancellationToken);
 
         // 落库成功后异步推送事件（只推事件不推数据），离线用户由上线后的接口拉取兜底
-        await _eventPushService.PushToUsersAsync(
-            recipientIds,
-            EventNames.MessageNew,
-            new Dictionary<string, string>
-            {
-                ["source"] = message.Source ?? string.Empty,
-                ["messageType"] = message.MessageType.ToString().ToLowerInvariant()
-            },
-            cancellationToken);
+        foreach (var batch in recipientIds.Chunk(500))
+        {
+            await _eventPushService.PushToUsersAsync(
+                batch,
+                EventNames.MessageNew,
+                new Dictionary<string, string>
+                {
+                    ["source"] = message.Source ?? string.Empty,
+                    ["messageType"] = message.MessageType.ToString().ToLowerInvariant()
+                },
+                cancellationToken);
+        }
     }
 
     private static void ValidateContent(MessageSendItem message)

@@ -6,6 +6,8 @@ using MoAI.Account.Queries;
 using MoAI.Account.Queries.Responses;
 using MoAI.Infra.Models;
 using MoAI.Subsystem.Queries.Responses;
+using MoAI.Team.Queries;
+using MoAI.Team.Queries.Responses;
 
 namespace MoAI.Subsystem.Controllers;
 
@@ -72,6 +74,20 @@ public class SystemUserController : ControllerBase
     {
         SystemFaceGuard.RequireCaller(HttpContext);
         return _mediator.Send(new QueryUserInfoCommand { UserId = userId }, ct).AsTask();
+    }
+
+    /// <summary>
+    /// 查询指定用户所属团队清单（team_read）：团队信息 + 该用户成员角色/加入时间，按团队 id 排序.
+    /// </summary>
+    /// <param name="userId">用户 id.</param>
+    /// <param name="ct">取消令牌.</param>
+    /// <returns>返回 <see cref="QueryUserTeamsCommandResponse"/>.</returns>
+    [HttpGet("{userId:long}/teams")]
+    [AllowAnonymous]
+    public Task<QueryUserTeamsCommandResponse> Teams([FromRoute] long userId, CancellationToken ct)
+    {
+        SystemFaceGuard.RequireCaller(HttpContext);
+        return _mediator.Send(new QueryUserTeamsCommand { UserId = userId }, ct).AsTask();
     }
 
     /// <summary>

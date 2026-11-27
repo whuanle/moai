@@ -4,6 +4,7 @@ using Microsoft.Kiota.Abstractions.Extensions;
 using Microsoft.Kiota.Abstractions.Serialization;
 using Microsoft.Kiota.Abstractions;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Users.Item.Disable;
+using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Users.Item.Teams;
 using MoAI.Subsystem.Client.ApiSdk.Models;
 using System.Collections.Generic;
 using System.IO;
@@ -22,6 +23,11 @@ namespace MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Users.Item
         public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Users.Item.Disable.DisableRequestBuilder Disable
         {
             get => new global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Users.Item.Disable.DisableRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The teams property</summary>
+        public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Users.Item.Teams.TeamsRequestBuilder Teams
+        {
+            get => new global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Users.Item.Teams.TeamsRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>
         /// Instantiates a new <see cref="global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Users.Item.WithUserItemRequestBuilder"/> and sets the default values.

@@ -14,6 +14,8 @@
 3. 事件名登记进 `MoAI.Message.Models.EventNames`（小写点分），`data` 只放标识字段；前端/客户端按约定收到 `onEvent` 后调对应 REST 接口取详情。
 4. Handler 禁注入 `IUserContextProvider`，用户维度走 `IUserIdContext`（见 [cqrs-conventions](../cqrs-conventions.md)）。
 
+子系统发送与个人提醒的接入和验收见 [subsystem SOP](../subsystem/sop.md) 与 [客户端示例](../../clients/MoAI.Subsystem.Client/README.md#7-站内信与个人通知)。不向共享环境真实全员试发，不将 `/hub/subsys` 系统广播当个人消息通道。
+
 ## 3. 排障表
 
 | 现象 | 可能原因与处置 |

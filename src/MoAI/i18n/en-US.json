@@ -1,4 +1,12 @@
 {
+  "指定用户不存在.": "A selected user does not exist.",
+  "指定团队不存在.": "A selected team does not exist.",
+  "指定组织不存在.": "A selected organization does not exist.",
+  "系统级接入不可用.": "The system integration is unavailable.",
+  "站内信发送过于频繁.": "Messages are being sent too frequently.",
+  "无权订阅该用户通知.": "You cannot subscribe to this user's notifications.",
+  "站内信包含受众不能为空.": "Select at least one included audience.",
+  "排除受众不能选择全员.": "The excluded audience cannot select all users.",
   "AI 对话模型不存在、未启用或未授权给你的团队.": "The AI chat model does not exist, is not enabled, or is not authorized to your team.",
   "AI 对话模型不存在或未启用.": "The AI chat model does not exist or is not enabled.",
   "API 响应为空": "API response is empty",

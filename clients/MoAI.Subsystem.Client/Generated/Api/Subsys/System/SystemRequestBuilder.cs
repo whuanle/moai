@@ -3,6 +3,7 @@
 using Microsoft.Kiota.Abstractions.Extensions;
 using Microsoft.Kiota.Abstractions;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.AppTokens;
+using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Messages;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Org;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Teams;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Users;
@@ -22,6 +23,11 @@ namespace MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System
         public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.AppTokens.AppTokensRequestBuilder AppTokens
         {
             get => new global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.AppTokens.AppTokensRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The messages property</summary>
+        public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Messages.MessagesRequestBuilder Messages
+        {
+            get => new global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Messages.MessagesRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The org property</summary>
         public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Org.OrgRequestBuilder Org

@@ -100,6 +100,13 @@ ui/src/pages/sso/SsoAuthorize.tsx（/sso/authorize 公开跳转页；未登录�
 
 事件目录、载荷规则、回查映射、鉴权与触发点见 [access-events.md](./access-events.md)。
 
+## 消息协作面
+
+- `SystemMessageController` + `SendSubsysMessageCommand` + `SubsysMessageAudienceResolver`：全员/人员/多团队/组织 self/up/down 包含并集减排除并集，批量查询去重，只投递启用用户；来源固定 `subsystem:{接入id}`，不写临时组织授权。组织方向共用 `OrgRoleScopeMatcher`。
+- 发送允许全部系统级接入、受众可达全平台；128KiB 请求、每侧人员≤1000/团队≤100/组织≤100，30次/分钟/接入；单次落库事务，MQ每500人分批，非幂等POST不自动重试。
+- 个人通知另走 `/hub/subsys-notifications`：仅开放SSO的子系统，Subscribe整体替换≤5000用户，每30s续租（120s租约）；Redis按用户记录接入＋连接，分发前批量重验实时团队∪组织准入。原机器事件索引与用户Hub不变。
+- `IUserEventSink` 从原消息消费旁路分发仅 `message.new` 信号，不含正文；跨实例经现有backplane定向到订阅连接。未读数支持批量回查，仅返回获准用户，不提供消息内容；消息仍只存原表，无新schema。
+
 ## 后续规划（本期不做）
 
 - 用户委托 token 的对话/模型/知识库能力面接入、临时 MCP 注入、OSS 预签名代理与配额。

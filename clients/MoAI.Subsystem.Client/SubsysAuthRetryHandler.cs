@@ -29,7 +29,8 @@ public class SubsysAuthRetryHandler : SubsysHandlerBase
     {
         await BufferRequestContentAsync(request, cancellationToken);
         var response = await base.SendAsync(request, cancellationToken);
-        if (response.StatusCode != HttpStatusCode.Unauthorized)
+        if (response.StatusCode != HttpStatusCode.Unauthorized
+            || (request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath.TrimEnd('/') == "/api/subsys/system/messages"))
         {
             return await EnsureSuccessAsync(response, cancellationToken);
         }

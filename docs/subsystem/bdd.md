@@ -680,6 +680,13 @@ Feature: 系统应用接入（系统级接入 key）
     When 移除成员后再移除一次
     Then 第一次 200、第二次 404
 
+  @SAA-S67 @auto:e2e
+  Scenario: 按用户查询所属团队
+    Given 用户已在团队中（指定角色）
+    When 查询该用户的所属团队清单
+    Then 返回团队信息（名称/简介/禁用/成员数/头像）与该用户在此团队的角色/加入时间
+    And 单次调用取齐，子系统无需拉全量团队再逐队对账
+
   @SAA-S31 @auto:e2e
   Scenario: 删除接入后全链凭据失效
     When root 删除系统应用接入
@@ -854,4 +861,31 @@ Feature: 系统级接入事件推送
     When 管理员对用户执行强制下线
     Then 收到 subsys.user.session_revoked，data 含 userId/userName/authVersion/reason=force_logout
     And 接入方可按 authVersion 清理本地保存的该用户会话
+
+Feature: 子系统站内信与个人通知
+  @SUB-S91 @auto:e2e
+  Scenario: 组合受众发送并固定来源
+    Given 一个有效系统级接入选择全员、人员、团队和组织方向作为包含及排除条件
+    When 发送站内信
+    Then 包含范围取并集后减去排除范围且每名启用用户仅收到一份
+    And 来源由可信接入确定且空选择或不存在的目标被拒绝
+
+  @SUB-S92 @auto:unit
+  Scenario: 组织方向与可用用户过滤
+    Given 存在上下级组织及多角色用户
+    When 组合当前、当前及祖先、当前及后代并排除指定范围
+    Then 按组织路径覆盖集合解析且禁用及删除用户不接收消息
+
+  @SUB-S93 @auto:e2e
+  Scenario: 个人通知不得广播至无关接入
+    Given 开放登录的子系统仅订阅获准用户
+    When 目标用户收到新消息
+    Then 只有有效订阅收到无正文的个人通知
+    And 应用接入及未获准用户的订阅不生效
+
+  @SUB-S94 @auto:unit
+  Scenario: 订阅权限实时撤销
+    Given 用户原先满足子系统准入条件
+    When 团队授权撤销、用户禁用或接入停用
+    Then 后续个人通知与未读回查不再放行
 ```

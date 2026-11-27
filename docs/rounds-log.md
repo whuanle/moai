@@ -9,6 +9,7 @@
 
 | 轮 | 模块 | 文档目录 | 状态 | 自检证据 |
 |---|---|---|---|---|
+| 子系统消息（2026-11-27） | 组合受众站内信与隔离个人通知 | docs/subsystem/、docs/message/ | ✅（专项） | 两端build通过；子系统80/80、客户端35/35、组织52/52、消息13/13；跨BI真实发送→收信箱→双通道提醒E2E15/15。未做部署级双实例和真实全员广播；BI全量前端2项失败单独复测通过，详见BI platform TDD。 |
 | 1 | 用户管理（后端+前端） | docs/user-management/ | ✅ | E2E 34/34、vitest 42/42、lint/tsc 绿（2026-09-01） |
 | 2 | auth 领域（后端） | docs/auth/ | ✅ | 锁定自检 8/8（local-dev/auth-lockout-check.mjs）；E2E 34/34；发现缺陷：redirectUrl 校验死代码（已记录） |
 | 3 | account 领域（后端自助） | docs/account/ | ✅ | 终审实测（audit-345.mjs）：userinfo/update 缓存失效/unbind 404/bound_accounts 全过 |

@@ -270,6 +270,8 @@ const add2 = await api('POST', `/api/subsys/system/teams/${TID}/users`, { token:
 check('SAA-S53 添加成员幂等 upsert（重复推送更新角色）', add1.status === 200 && add2.status === 200, `add1=${add1.status} add2=${add2.status} ${add2.text.slice(0, 100)}`)
 const erpTeams = await api('GET', '/api/team/list', { token: erpLogin.json?.accessToken })
 check('SAA-S54 成员视角可见系统创建的团队', erpTeams.status === 200 && JSON.stringify(erpTeams.json).includes(teamName), `${erpTeams.status} ${JSON.stringify(erpTeams.json).slice(0, 120)}`)
+const userTeams = await api('GET', `/api/subsys/system/users/${ERP_UID}/teams`, { token: APP2_KEY })
+check('SAA-S67 按用户查所属团队（团队与角色一次取齐）', userTeams.status === 200 && (userTeams.json?.items ?? []).some((x) => Number(x.teamId) === TID && Number(x.role) === 1), `${userTeams.status} ${userTeams.text.slice(0, 140)}`)
 const rm1 = await api('DELETE', `/api/subsys/system/teams/${TID}/users/${ERP_UID}`, { token: APP2_KEY })
 const rm2 = await api('DELETE', `/api/subsys/system/teams/${TID}/users/${ERP_UID}`, { token: APP2_KEY })
 check('SAA-S55 移除成员后再移除 404', rm1.status === 200 && rm2.status === 404, `rm1=${rm1.status} rm2=${rm2.status}`)

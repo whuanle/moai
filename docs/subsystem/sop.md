@@ -41,6 +41,8 @@ EOF
    - 会话续期 `POST /api/subsys/sso/refresh {refreshToken}`；refresh 失效时重新引导用户走一遍 SSO 跳转。
 7. **故障语义**：密钥错误 401；接入被停用 403（换 token/机器调用/心跳/委托登录与刷新一并拒绝）；被删除 401。遇到 403 先让 root 检查状态，再重置密钥。
 
+消息发送与个人通知接入见 [客户端示例](../../clients/MoAI.Subsystem.Client/README.md#7-站内信与个人通知)：先在临时用户验收组合受众，不在共享环境测试真实全员广播；429等待分钟窗口，超时发送不得盲目重试。个人通知需开放SSO、用户准入及30s续租，反代放行 `/hub/subsys-notifications`；@SUB-S91～S94验证物见TDD。
+
 ## 3. 排障表
 
 | 症状 | 原因 | 处置 |

@@ -32,6 +32,9 @@
 | @SUB-S75 | MoAI.Subsystem.Tests（CreateSubsysAppCommandHandlerTests 指定团队范围落库断言；SubsystemSsoHandlerTests 预检 10 例） | PASS 63/63（2026-11-15） |
 | @SUB-S82 | MoAI.Subsystem.Tests（QueryMySubsystemsCommandHandlerTests 5 例：停用/未配置回调/应用接入行过滤、指定团队授权、组织授权并集、匿名空列表、头像回显）+ [SubsystemPortal.test.tsx](../../ui/src/pages/subsystems/__tests__/SubsystemPortal.test.tsx)（4 例：列表/空态/进入携带 appid/加载失败空态）+ [local-dev/subsystem-e2e.mjs](../../local-dev/subsystem-e2e.mjs)（SUB-112 ~ SUB-116） | PASS（2026-11-15，单测 71/71、vitest 4/4、E2E 122/122） |
 
+| @SUB-S91 / @SUB-S93 | `../moai_bi/local-dev/platform-message-e2e.mjs` | PASS 15/15（2026-11-27）；实际全员广播未对共享环境执行 |
+| @SUB-S92 / @SUB-S94 | `tests/MoAI.Subsystem.Tests/SubsysMessageTests.cs` | PASS 9/9；子系统总计80、组织52、客户端35通过（2026-11-27） |
+
 ## 场景映射表（SAA）
 
 | 场景 | 验证物 | 结果（日期） |
@@ -43,6 +46,7 @@
 | @SAA-S19 ~ @SAA-S23 | 同上（SAA-S34 ~ SAA-S42：用户 upsert 幂等/校验/root 保护/禁用启用） | PASS 58/58（2026-11-01） |
 | @SAA-S24 ~ @SAA-S26 | 同上（SAA-S43 ~ SAA-S49：组织角色） | PASS 58/58（2026-11-01） |
 | @SAA-S27 ~ @SAA-S31 | 同上（SAA-S50 ~ SAA-S57：团队治理/删除后全链失效） | PASS 58/58（2026-11-01） |
+| @SAA-S67 | 同上（SAA-S67：`GET /api/subsys/system/users/{userId}/teams` 按用户查所属团队，回显团队信息与该用户角色） | PASS（2026-11-23；全量 58 通过/1 失败，失败为 SAA-S54 用户轨 token 失效，与本场景无关——无本用例时同样失败 57/58） |
 | @SAA-S60 ~ @SAA-S62 | 同上（SAA-S58 ~ SAA-S61：资源面全量/子系统 token 互通/应用接入心跳在线） | PASS 58/58（2026-11-01） |
 | @SAA-S63 | local-dev/internal-app-access-e2e.mjs（IA-S4a~c 创建/幂等/直连读用户、IA-S5a~d 冲突与参数校验；冲突前置校验不产生半成品用户） | PASS 56/56（2026-11-13） |
 | @SAA-S64、@SAA-S65、@SAA-S66 | local-dev/internal-app-access-e2e.mjs（IA-S2c subsystem 与 app 同权；IA-S7a~g 未绑定一次调用自动建户/绑定/幂等/未知渠道/参数/多匹配、IA-S8a~f 目标校验与失败不建户、IA-S9a/b 访问点关闭、IA-S15 单应用绑定、IA-S16/S17 刷新与禁用吊销） | 待执行（2026-11-13） |

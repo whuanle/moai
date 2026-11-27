@@ -312,13 +312,7 @@ public class OrgGrantService : IOrgGrantService
 
             foreach (var candidate in allRoles)
             {
-                var hit = entry.Scope switch
-                {
-                    OrgGrantScope.Self => candidate.Id == entry.OrgRoleId,
-                    OrgGrantScope.Up => role.Path.StartsWith(candidate.Path, StringComparison.Ordinal),
-                    OrgGrantScope.Down => candidate.Path.StartsWith(role.Path, StringComparison.Ordinal),
-                    _ => false,
-                };
+                var hit = OrgRoleScopeMatcher.IsMatch(role.Path, entry.Scope, candidate.Path);
 
                 if (hit)
                 {
@@ -398,15 +392,6 @@ public class OrgGrantService : IOrgGrantService
     /// </summary>
     private static bool IsMatch(string rolePath, OrgGrantScope scope, string userPath)
     {
-        return scope switch
-        {
-            // self：仅该角色本身
-            OrgGrantScope.Self => string.Equals(rolePath, userPath, StringComparison.Ordinal),
-            // up：用户角色是授权角色或其祖先（「R 及以上」）
-            OrgGrantScope.Up => rolePath.StartsWith(userPath, StringComparison.Ordinal),
-            // down：用户角色是授权角色或其子孙（「R 及以下」）
-            OrgGrantScope.Down => userPath.StartsWith(rolePath, StringComparison.Ordinal),
-            _ => false,
-        };
+        return OrgRoleScopeMatcher.IsMatch(rolePath, scope, userPath);
     }
 }

@@ -30,6 +30,16 @@ builder.WebHost.ConfigureKestrel((options) =>
 
 WebApplication app = builder.Build();
 
+// 仅导出协作面契约，不启动后台任务或监听端口。
+if (args.Length >= 2 && args[0] == "--export-subsys-openapi")
+{
+    if (!app.Environment.IsDevelopment()) throw new InvalidOperationException("OpenAPI export is only available in Development.");
+    var document = await app.Services.GetRequiredService<NSwag.Generation.IOpenApiDocumentGenerator>().GenerateAsync("subsys");
+    await File.WriteAllTextAsync(Path.GetFullPath(args[1]), document.ToJson());
+    await app.DisposeAsync();
+    return;
+}
+
 // 反向代理穿透：MoAI:ForwardedHeaders:Enabled=true 时从 X-Forwarded-For / X-Forwarded-Proto 解析真实客户端 IP，
 // 登录风控、审计等依赖真实 IP 的能力必须开启；KnownProxies 为可信代理 IP 列表，留空表示信任任意直连对端
 // （自托管部署通常在可信内网反代之后，代理 IP 不固定；公网直连暴露端口时切勿开启，否则 IP 可被伪造）。
@@ -180,6 +190,12 @@ app.MapControllers();
 app.MapHub<MoAIEventHub>("/hub/moai").RequireAuthorization();
 
 // 系统级接入事件 Hub（/hub/subsys）：机器 token/appid 鉴权，按 appId 分组推送，Redis backplane 多实例
+app.MapHub<MoAI.Subsystem.Hubs.SubsysUserNotificationHub>("/hub/subsys-notifications", options => options.CloseOnAuthenticationExpiration = true)
+    .RequireAuthorization(new Microsoft.AspNetCore.Authorization.AuthorizeAttribute
+    {
+        AuthenticationSchemes = MoAI.Subsystem.Services.SubsysNotificationTokenProvider.Scheme,
+    });
+
 app.MapHub<SubsysEventHub>(SubsystemAuthDefaults.HubPath)
     .RequireAuthorization(new Microsoft.AspNetCore.Authorization.AuthorizeAttribute
     {

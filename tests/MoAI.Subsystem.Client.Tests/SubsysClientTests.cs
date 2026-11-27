@@ -131,6 +131,27 @@ public class SubsysClientTests
     }
 
     [Fact]
+    public async Task Messages_ShouldSerializeAudience_AndNeverRetryPost()
+    {
+        var stub = new StubSubsysHandler()
+            .On("POST /api/subsys/token", _ => StubSubsysHandler.Json(HttpStatusCode.OK, TokenJson))
+            .On("POST /api/subsys/system/messages", _ => StubSubsysHandler.Json(HttpStatusCode.Unauthorized, "{}"));
+        var client = CreateClient(stub);
+        await Assert.ThrowsAsync<SubsysException>(() => client.Api.Subsys.System.Messages.PostAsync(new SendSubsysMessageCommand
+        {
+            Title = "test",
+            Content = "text",
+            Include = new SubsysMessageAudience { AllUsers = true, TeamIds = ["12"] },
+            Exclude = new SubsysMessageAudience { UserIds = ["1001"] },
+        }));
+        Assert.Equal(1, stub.Count("POST /api/subsys/system/messages"));
+        var body = JsonDocument.Parse(stub.Capture("POST", "/api/subsys/system/messages").Body!).RootElement;
+        Assert.True(body.GetProperty("include").GetProperty("allUsers").GetBoolean());
+        Assert.Equal("1001", body.GetProperty("exclude").GetProperty("userIds")[0].GetString());
+        Assert.False(body.TryGetProperty("subsystemId", out _));
+    }
+
+    [Fact]
     public async Task Heartbeat_ShouldSerializeCommandShape()
     {
         var stub = new StubSubsysHandler()

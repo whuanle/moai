@@ -58,6 +58,14 @@ public class ConfigureAuthorizaModule : IModule
                 {
                     OnMessageReceived = context =>
                     {
+                        var requestPath = context.Request.Path;
+                        if (requestPath.StartsWithSegments("/hub/subsys", StringComparison.OrdinalIgnoreCase)
+                            || requestPath.StartsWithSegments("/hub/subsys-notifications", StringComparison.OrdinalIgnoreCase))
+                        {
+                            context.NoResult();
+                            return Task.CompletedTask;
+                        }
+
                         // SignalR WebSocket 握手无法携带 Authorization 头，浏览器经 access_token 查询参数传递（仅限 /hub 前缀）
                         var accessToken = context.Request.Query["access_token"];
                         var path = context.HttpContext.Request.Path;
@@ -72,7 +80,7 @@ public class ConfigureAuthorizaModule : IModule
                     {
                         var logger = context.HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ConfigureAuthorizaModule>>();
                         logger.LogWarning("JWT OnChallenge 触发：[Authorize] 被拒绝。Authorization头部存在={HasToken}，原因={Reason}",
-                            context.Request.Headers.Authorization.ToString(), context.AuthenticateFailure?.Message ?? context.Error);
+                            context.Request.Headers.Authorization.Count > 0, context.AuthenticateFailure?.Message ?? context.Error);
                         return Task.CompletedTask;
                     },
                     OnAuthenticationFailed = context =>

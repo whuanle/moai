@@ -268,6 +268,30 @@ node clients/sync-api.mjs http://127.0.0.1:5210/openapi/subsys.json
 
 脚本只清空并重写 `Generated/`（`kiota-lock.json` 记录生成参数），随后 `dotnet build` 校准手写包装对生成表面的引用（生成的方法/模型名变更会以编译错误暴露）。
 
+## 7. 站内信与个人通知
+
+发送契约以 OpenAPI 生成物为准；示例使用 Kiota，不手拼 HTTP：
+
+```csharp
+var result = await client.Api.Subsys.System.Messages.PostAsync(new SendSubsysMessageCommand
+{
+    Title = "报表已生成",
+    Content = "请前往 BI 查看报表。",
+    Include = new SubsysMessageAudience
+    {
+        UserIds = ["1001"],
+        TeamIds = ["12"],
+        Organizations = [new SubsysMessageOrgSelection { OrgRoleId = 3, Scope = OrgGrantScope.Down }],
+        // 全员可设置 AllUsers = true（平台所有启用用户，不是仅子系统用户）
+    },
+    Exclude = new SubsysMessageAudience { UserIds = ["1002"] },
+});
+```
+
+包含取并集，再减去排除并集，每人一份；组织 self/up/down 均含当前组织。来源由服务器固定；空包含拒绝，合法空收件人返回0。每接入30次/分钟，非幂等发送POST禁止自动重试（认证重试器也跳过该端点）；超时应核对业务结果，不能盲目再发。
+
+个人提醒不是系统事件广播：仅开放SSO的子系统后端可用机器token连接 `/hub/subsys-notifications`；调用 `Subscribe(string[] moaiUserIds)` 整体替换在线用户集合（≤5000），每30秒续租，120秒失效。返回实际获准用户；接入/用户/实时团队∪组织准入每次重验。接收 `onNotification {userId,event:"message.new",time}` 后仅向自己的对应会话转发，不含正文。重连先重新订阅，再用生成客户端 `Messages.UnreadCounts.PostAsync` 批量回查；只补合并未读提醒，不保证逐条离线补发。浏览器不得持机器凭据；收信箱仍在 MoAI `/account/messages`。
+
 ## 配置项
 
 | 键 | 必填 | 默认 | 说明 |
