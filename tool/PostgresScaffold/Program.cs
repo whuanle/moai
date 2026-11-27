@@ -125,7 +125,7 @@ public class Program
         string projectDir)
     {
         Console.WriteLine("开始从数据库生成实体代码...");
-        Console.WriteLine($"连接字符串: {connectionString}");
+        Console.WriteLine("数据库连接已加载（凭据不输出）");
 
         var services = new ServiceCollection();
 
