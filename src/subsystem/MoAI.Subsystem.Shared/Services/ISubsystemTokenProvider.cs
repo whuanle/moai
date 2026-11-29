@@ -23,7 +23,10 @@ public interface ISubsystemTokenProvider
     /// <param name="userId">MoAI 用户 id.</param>
     /// <param name="authVersion">用户当前鉴权版本（写入 token，刷新时比对吊销）.</param>
     /// <returns>返回 access/refresh token 与有效期（秒）.</returns>
-    (string AccessToken, string RefreshToken, int ExpiresIn) GenerateUserTokens(AccessAppEntity subsysApp, long userId, long authVersion);
+    (string AccessToken, string RefreshToken, int ExpiresIn) GenerateUserTokens(AccessAppEntity subsysApp, long userId, long authVersion, Guid? sessionId = null);
+
+    /// <summary>校验用户委托 access 或 refresh，保留原始会话声明.</summary>
+    System.Security.Claims.ClaimsPrincipal? ValidateUserToken(string token, bool refresh = false);
 
     /// <summary>
     /// 校验用户委托 refresh token，成功时返回绑定的接入 id、用户 id 与签发时的鉴权版本.

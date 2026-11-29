@@ -24,6 +24,6 @@ public class SubsystemCoreModule : IModule
         // 接入事件推送：机器端 Hub 认证方案
         context.Services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, SubsysHubAuthenticationHandler>(SubsystemAuthDefaults.HubScheme, _ => { })
-            .AddScheme<AuthenticationSchemeOptions, SubsysNotificationAuthenticationHandler>(SubsysNotificationTokenProvider.Scheme, _ => { });
+            .AddScheme<AuthenticationSchemeOptions, SubsystemUserAuthenticationHandler>(SubsystemAuthDefaults.UserScheme, _ => { });
     }
 }

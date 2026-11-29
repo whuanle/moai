@@ -4,6 +4,7 @@ using Microsoft.Kiota.Abstractions.Extensions;
 using Microsoft.Kiota.Abstractions;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Sso.Exchange;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Sso.Refresh;
+using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Sso.Revoke;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
@@ -25,6 +26,11 @@ namespace MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Sso
         public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Sso.Refresh.RefreshRequestBuilder Refresh
         {
             get => new global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Sso.Refresh.RefreshRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The revoke property</summary>
+        public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Sso.Revoke.RevokeRequestBuilder Revoke
+        {
+            get => new global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Sso.Revoke.RevokeRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>
         /// Instantiates a new <see cref="global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Sso.SsoRequestBuilder"/> and sets the default values.

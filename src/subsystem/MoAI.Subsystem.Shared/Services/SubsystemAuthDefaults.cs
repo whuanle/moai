@@ -10,6 +10,12 @@ public static class SubsystemAuthDefaults
     /// </summary>
     public const string AudienceSuffix = "|subsystem";
 
+    /// <summary>普通用户接口的委托认证方案.</summary>
+    public const string UserScheme = "SubsystemUser";
+
+    /// <summary>委托会话标识，access 与 refresh 共用.</summary>
+    public const string ClaimSessionId = "delegation_sid";
+
     /// <summary>
     /// 应用接入标识 claim（appid 原文）.
     /// </summary>

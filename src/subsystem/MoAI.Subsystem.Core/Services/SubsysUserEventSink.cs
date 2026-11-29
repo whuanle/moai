@@ -7,12 +7,13 @@ using MoAI.Subsystem.Hubs;
 namespace MoAI.Subsystem.Services;
 
 /// <summary>
-/// 个人消息的机器订阅旁路；逐接入批量复核，事件仅含用户标识与变化信号.
+/// 浏览器个人通知旁路；逐接入批量复核准入及原始会话版本，只推变化信号.
 /// </summary>
 [InjectOnScoped]
 public class SubsysUserEventSink(
     SubsysNotificationSubscriptions subscriptions,
     SubsysUserNotificationAccess access,
+    SubsystemUserSessions sessions,
     IHubContext<SubsysUserNotificationHub> hub) : IUserEventSink
 {
     /// <inheritdoc/>
@@ -28,6 +29,7 @@ public class SubsysUserEventSink(
             foreach (var target in app.Where(x => allowed.Contains(x.UserId)
                 && versions.TryGetValue(x.UserId, out var version) && version == x.Version))
             {
+                if (!await sessions.IsActiveAsync(app.Key, target.SessionId)) continue;
                 await hub.Clients.Client(target.ConnectionId).SendAsync("onNotification", new
                 {
                     userId = target.UserId.ToString(),

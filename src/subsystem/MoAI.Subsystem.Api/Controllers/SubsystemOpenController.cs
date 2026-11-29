@@ -172,6 +172,16 @@ public class SubsystemOpenController : ControllerBase
         return await _mediator.Send(req, ct);
     }
 
+    /// <summary>撤销本接入的用户委托会话.</summary>
+    [HttpPost("sso/revoke")]
+    [AllowAnonymous]
+    [Microsoft.AspNetCore.HttpLogging.HttpLogging(Microsoft.AspNetCore.HttpLogging.HttpLoggingFields.None)]
+    public Task<MoAI.Infra.Models.EmptyCommandResponse> SsoRevoke([FromBody] SubsystemSsoRevokeCommand req, CancellationToken ct)
+    {
+        req.SubsystemId = RequireCaller().Id;
+        return _mediator.Send(req, ct).AsTask();
+    }
+
     private SubsysCallerContext RequireCaller()
     {
         if (HttpContext.Items.TryGetValue(SubsystemAuthDefaults.CallerContextItemKey, out var value) && value is SubsysCallerContext caller)

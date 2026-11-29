@@ -23,6 +23,7 @@ import {
 } from '@/components/GrantScopeEditor';
 import { getAdminTeams } from '@/api/team';
 import { AccessAppAvatar, AccessAppAvatarUpload } from '@/pages/admin/AccessAppAvatarUpload';
+import { SubsystemNotificationGrants } from './SubsystemNotificationGrants';
 import {
   createSubsysApp,
   deleteSubsysApp,
@@ -76,6 +77,7 @@ export function AccessAppsPanel() {
   const [items, setItems] = useState<SubsysAppItem[]>([]);
   const [keyword, setKeyword] = useState('');
 
+  const [notificationTarget, setNotificationTarget] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<SubsysAppItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -503,6 +505,9 @@ export function AccessAppsPanel() {
             >
               {t('adminAccessApps.edit')}
             </Button>
+            <Button type="link" size="small" icon={<KeyOutlined />} onClick={() => setNotificationTarget(record.id ?? null)}>
+              {t('adminAccessApps.notificationChannels')}
+            </Button>
             <Popconfirm
               title={t(
                 record.status === 'enabled'
@@ -836,6 +841,10 @@ export function AccessAppsPanel() {
           </>
         )}
       </Modal>
+      <SubsystemNotificationGrants
+        id={notificationTarget}
+        onClose={() => setNotificationTarget(null)}
+      />
     </>
   );
 }

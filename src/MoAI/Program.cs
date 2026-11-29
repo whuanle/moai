@@ -31,10 +31,10 @@ builder.WebHost.ConfigureKestrel((options) =>
 WebApplication app = builder.Build();
 
 // 仅导出协作面契约，不启动后台任务或监听端口。
-if (args.Length >= 2 && args[0] == "--export-subsys-openapi")
+if (args.Length >= 2 && args[0] is "--export-subsys-openapi" or "--export-openapi")
 {
     if (!app.Environment.IsDevelopment()) throw new InvalidOperationException("OpenAPI export is only available in Development.");
-    var document = await app.Services.GetRequiredService<NSwag.Generation.IOpenApiDocumentGenerator>().GenerateAsync("subsys");
+    var document = await app.Services.GetRequiredService<NSwag.Generation.IOpenApiDocumentGenerator>().GenerateAsync(args[0] == "--export-subsys-openapi" ? "subsys" : "v1");
     await File.WriteAllTextAsync(Path.GetFullPath(args[1]), document.ToJson());
     await app.DisposeAsync();
     return;
@@ -193,7 +193,7 @@ app.MapHub<MoAIEventHub>("/hub/moai").RequireAuthorization();
 app.MapHub<MoAI.Subsystem.Hubs.SubsysUserNotificationHub>("/hub/subsys-notifications", options => options.CloseOnAuthenticationExpiration = true)
     .RequireAuthorization(new Microsoft.AspNetCore.Authorization.AuthorizeAttribute
     {
-        AuthenticationSchemes = MoAI.Subsystem.Services.SubsysNotificationTokenProvider.Scheme,
+        AuthenticationSchemes = SubsystemAuthDefaults.UserScheme,
     });
 
 app.MapHub<SubsysEventHub>(SubsystemAuthDefaults.HubPath)

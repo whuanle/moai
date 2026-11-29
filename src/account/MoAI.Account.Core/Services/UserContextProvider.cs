@@ -87,7 +87,7 @@ public class UserContextProvider : IUserContextProvider
         return new DefaultUserContext
         {
             IsAuthenticated = user.Identity.IsAuthenticated,
-            UserId = int.TryParse(userId, out var guid) ? guid : throw new BusinessException("Token 格式错误") { StatusCode = 401 },
+            UserId = long.TryParse(userId, out var guid) ? guid : throw new BusinessException("Token 格式错误") { StatusCode = 401 },
             UserName = userName ?? string.Empty,
             NickName = nickName ?? string.Empty,
             Email = email ?? string.Empty,

@@ -32,8 +32,14 @@
 | @SUB-S75 | MoAI.Subsystem.Tests（CreateSubsysAppCommandHandlerTests 指定团队范围落库断言；SubsystemSsoHandlerTests 预检 10 例） | PASS 63/63（2026-11-15） |
 | @SUB-S82 | MoAI.Subsystem.Tests（QueryMySubsystemsCommandHandlerTests 5 例：停用/未配置回调/应用接入行过滤、指定团队授权、组织授权并集、匿名空列表、头像回显）+ [SubsystemPortal.test.tsx](../../ui/src/pages/subsystems/__tests__/SubsystemPortal.test.tsx)（4 例：列表/空态/进入携带 appid/加载失败空态）+ [local-dev/subsystem-e2e.mjs](../../local-dev/subsystem-e2e.mjs)（SUB-112 ~ SUB-116） | PASS（2026-11-15，单测 71/71、vitest 4/4、E2E 122/122） |
 
-| @SUB-S91 / @SUB-S93 | `../moai_bi/local-dev/platform-message-e2e.mjs` | PASS 15/15（2026-11-27）；实际全员广播未对共享环境执行 |
-| @SUB-S92 / @SUB-S94 | `tests/MoAI.Subsystem.Tests/SubsysMessageTests.cs` | PASS 9/9；子系统总计80、组织52、客户端35通过（2026-11-27） |
+| @SUB-S91 / @SUB-S93 | `../moai_bi/local-dev/platform-message-e2e.mjs` | 直连待验收；历史中转15/15不代表当前；全员广播未对共享环境执行 |
+| @SUB-S92 / @SUB-S94～S96 | `SubsysMessageTests.cs`、`NotificationTokenTests.cs` | PASS 子系统82/82，客户端35/35（2026-11-27）；覆盖原始委托/版本、类型/受众及到期拒绝，真实连接撤销待E2E |
+
+## 通用用户委托（2026-11-27）
+| 场景 | 验证物 | 结果（日期） |
+|---|---|---|
+| @SUB-S95 / @SUB-S97 / @SUB-S98 / @SUB-S99 | `DelegatedUserAuthenticationTests.cs`、`SubsystemSsoHandlerTests.cs` | 子系统 85/85 PASS；用户/机器/refresh 隔离、long ID、来源、禁用/版本/接入/准入及会话绑定；真实跨域 E2E 待验收 |
+| 运行契约 | 隔离构建、NSwag 导出与客户端生成；5000 重启 | PASS；机器 SSO revoke 已生成，通知专属签发端点移除 |
 
 ## 场景映射表（SAA）
 

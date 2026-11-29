@@ -135,7 +135,7 @@ catch (SubsysException ex) when (ex.ErrorCode == "subsys_app_disabled")
 
 ### 5. 用户委托 token（SSO 场景）
 
-委托 SSO 兑换的用户 token（`POST /api/subsys/sso/exchange`）有效期独立于机器 token。对单个用户会话发起调用时，用静态工厂创建独立客户端（不走 DI、不做自动刷新，刷新用生成代码 `client.Api.Subsys.Sso.Refresh.PostAsync` 自行管理）：
+委托 SSO 返回的用户 access 可直接调用 MoAI 普通用户 API（如 `/api/account/userinfo`、`/api/message/*`），执行当前用户原有权限；不能调用机器协作面 `/api/subsys/**`。浏览器仅内存保存 access，refresh 留子系统后端，通过机器客户端 SSO Refresh 续期、Revoke 撤销同一委托会话。机器 token 不下发浏览器。用户 API 客户端需从 MoAI v1 契约单独生成，不使用本机器协作客户端：
 
 ```csharp
 var exchanged = await machineClient.Api.Subsys.Sso.Exchange.PostAsync(new SubsystemSsoExchangeCommand
@@ -144,8 +144,8 @@ var exchanged = await machineClient.Api.Subsys.Sso.Exchange.PostAsync(new Subsys
     Code = oneTimeCode,
 });
 
-var userClient = SubsysClientFactory.CreateWithAccessToken("https://moai.example.com", exchanged!.AccessToken!);
-await userClient.Api.Subsys.System.Users.List.GetAsync();
+// 将 exchanged.AccessToken 交给当前用户的内存会话，供独立 v1 用户客户端使用。
+// exchanged.RefreshToken 仅保留在服务端；普通用户 token 不可调用 /api/subsys/system/users/list。
 ```
 
 ## 6. 实时事件订阅（推荐）
@@ -290,7 +290,7 @@ var result = await client.Api.Subsys.System.Messages.PostAsync(new SendSubsysMes
 
 包含取并集，再减去排除并集，每人一份；组织 self/up/down 均含当前组织。来源由服务器固定；空包含拒绝，合法空收件人返回0。每接入30次/分钟，非幂等发送POST禁止自动重试（认证重试器也跳过该端点）；超时应核对业务结果，不能盲目再发。
 
-个人提醒不是系统事件广播：仅开放SSO的子系统后端可用机器token连接 `/hub/subsys-notifications`；调用 `Subscribe(string[] moaiUserIds)` 整体替换在线用户集合（≤5000），每30秒续租，120秒失效。返回实际获准用户；接入/用户/实时团队∪组织准入每次重验。接收 `onNotification {userId,event:"message.new",time}` 后仅向自己的对应会话转发，不含正文。重连先重新订阅，再用生成客户端 `Messages.UnreadCounts.PostAsync` 批量回查；只补合并未读提醒，不保证逐条离线补发。浏览器不得持机器凭据；收信箱仍在 MoAI `/account/messages`。
+个人提醒由浏览器直接连接 `/hub/subsys-notifications`：子系统后端使用机器客户端 `Messages.NotificationToken.PostAsync(new CreateNotificationTokenCommand { DelegationToken = userDelegationRefresh })` 换取5分钟通知token，再向当前用户返回公开Hub地址和token。委托refresh仅留服务端；不能仅传userId，不能将机器token发浏览器。Hub自动订阅token绑定的本人，无Subscribe方法；首连/重连自动补合并未读提醒。通知token独立audience/type且只能接收信号，禁用/强制下线/撤权/到期不再投递；Origin需匹配子系统注册回调来源。浏览器只在内存保存token、到期重新申请；收信箱仍在MoAI `/account/messages`。
 
 ## 配置项
 

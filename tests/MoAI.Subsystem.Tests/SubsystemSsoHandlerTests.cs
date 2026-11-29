@@ -243,9 +243,9 @@ public class SubsystemSsoHandlerTests
         Assert.NotEmpty(authorized.Code);
 
         var tokenProvider = new Mock<ISubsystemTokenProvider>();
-        tokenProvider.Setup(x => x.GenerateUserTokens(It.IsAny<AccessAppEntity>(), It.Is<long>(id => id == 10), It.IsAny<long>()))
+        tokenProvider.Setup(x => x.GenerateUserTokens(It.IsAny<AccessAppEntity>(), It.Is<long>(id => id == 10), It.IsAny<long>(), null))
             .Returns(("access-1", "refresh-1", 7200));
-        var exchangeHandler = new SubsystemSsoExchangeCommandHandler(db.Context, codeStore, tokenProvider.Object);
+        var exchangeHandler = new SubsystemSsoExchangeCommandHandler(db.Context, codeStore, tokenProvider.Object, new SubsysUserNotificationAccess(db.Context));
         var exchanged = await exchangeHandler.Handle(new SubsystemSsoExchangeCommand
         {
             SubsystemId = subsystem.Id,
@@ -280,7 +280,7 @@ public class SubsystemSsoHandlerTests
         var authorized = await authorizeHandler.Handle(new SubsystemSsoAuthorizeCommand { SubsystemKey = "a", ContextUserId = 10 }, CancellationToken.None);
 
         // 子系统 B 拿 A 签发的委托码兑换：绑定校验拒绝
-        var exchangeHandler = new SubsystemSsoExchangeCommandHandler(db.Context, codeStore, Mock.Of<ISubsystemTokenProvider>());
+        var exchangeHandler = new SubsystemSsoExchangeCommandHandler(db.Context, codeStore, Mock.Of<ISubsystemTokenProvider>(), new SubsysUserNotificationAccess(db.Context));
         var ex = await Assert.ThrowsAsync<BusinessException>(async () => await exchangeHandler.Handle(new SubsystemSsoExchangeCommand
         {
             SubsystemId = subsystemB.Id,
@@ -303,7 +303,7 @@ public class SubsystemSsoHandlerTests
         var authorizeHandler = new SubsystemSsoAuthorizeCommandHandler(db.Context, codeStore, FakeOrgGrants());
         var authorized = await authorizeHandler.Handle(new SubsystemSsoAuthorizeCommand { SubsystemKey = subsystem.Key, ContextUserId = 10 }, CancellationToken.None);
 
-        var exchangeHandler = new SubsystemSsoExchangeCommandHandler(db.Context, codeStore, Mock.Of<ISubsystemTokenProvider>());
+        var exchangeHandler = new SubsystemSsoExchangeCommandHandler(db.Context, codeStore, Mock.Of<ISubsystemTokenProvider>(), new SubsysUserNotificationAccess(db.Context));
         var ex = await Assert.ThrowsAsync<BusinessException>(async () => await exchangeHandler.Handle(new SubsystemSsoExchangeCommand
         {
             SubsystemId = subsystem.Id,
@@ -319,7 +319,7 @@ public class SubsystemSsoHandlerTests
         var subsystem = await SeedSubsystemAsync(db.Context);
         var tokenProvider = new Mock<ISubsystemTokenProvider>();
         tokenProvider.Setup(x => x.TryValidateUserRefreshToken(It.IsAny<string>(), out It.Ref<Guid>.IsAny, out It.Ref<long>.IsAny, out It.Ref<long>.IsAny)).Returns(false);
-        var handler = new SubsystemSsoRefreshCommandHandler(db.Context, tokenProvider.Object);
+        var handler = new SubsystemSsoRefreshCommandHandler(db.Context, tokenProvider.Object, new SubsysUserNotificationAccess(db.Context), Sessions());
 
         var ex = await Assert.ThrowsAsync<BusinessException>(async () => await handler.Handle(new SubsystemSsoRefreshCommand
         {
@@ -340,8 +340,12 @@ public class SubsystemSsoHandlerTests
         tokenProvider.Setup(x => x.TryValidateUserRefreshToken(FakeRefreshA, out It.Ref<Guid>.IsAny, out It.Ref<long>.IsAny, out It.Ref<long>.IsAny))
             .Callback(new TryValidateUserRefreshTokenCallback((string _, out Guid sid, out long uid, out long version) => { sid = subsystem.Id; uid = 10; version = user.AuthVersion; }))
             .Returns(true);
-        tokenProvider.Setup(x => x.GenerateUserTokens(It.IsAny<AccessAppEntity>(), 10, It.IsAny<long>())).Returns(("access-2", "refresh-2", 7200));
-        var handler = new SubsystemSsoRefreshCommandHandler(db.Context, tokenProvider.Object);
+        await SeedMemberAsync(db.Context, 1, 10);
+        var sessionId = Guid.CreateVersion7();
+        tokenProvider.Setup(x => x.ValidateUserToken(FakeRefreshA, true)).Returns(new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([
+            new System.Security.Claims.Claim(SubsystemAuthDefaults.ClaimSessionId, sessionId.ToString("N"))])));
+        tokenProvider.Setup(x => x.GenerateUserTokens(It.IsAny<AccessAppEntity>(), 10, It.IsAny<long>(), sessionId)).Returns(("access-2", "refresh-2", 7200));
+        var handler = new SubsystemSsoRefreshCommandHandler(db.Context, tokenProvider.Object, new SubsysUserNotificationAccess(db.Context), Sessions());
 
         var response = await handler.Handle(new SubsystemSsoRefreshCommand
         {
@@ -351,6 +355,14 @@ public class SubsystemSsoHandlerTests
         Assert.Equal("access-2", response.AccessToken);
         Assert.Equal(10, response.UserId);
         Assert.Equal(user.UserName, response.UserName);
+    }
+
+    private static SubsystemUserSessions Sessions()
+    {
+        var database = new Mock<StackExchange.Redis.IDatabase>();
+        var redis = new Mock<StackExchange.Redis.Extensions.Core.Abstractions.IRedisDatabase>();
+        redis.SetupGet(x => x.Database).Returns(database.Object);
+        return new SubsystemUserSessions(redis.Object);
     }
 
     private delegate void TryValidateUserRefreshTokenCallback(string token, out Guid subsystemId, out long userId, out long authVersion);

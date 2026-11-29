@@ -72,6 +72,17 @@ public class SubsysMessageTests
         var app = await TestSeeds.SeedSubsysAppAsync(db.Context, "notify-test", scope: SubsystemTeamScope.SpecifiedTeams, callback: "https://bi.test/sso/callback", teamIds: [10]);
         var access = new SubsysUserNotificationAccess(db.Context);
         Assert.Contains(1L, await access.AllowedAsync(app.Id, [1], default));
+        Assert.True(await access.IsValidAsync(app.Id, 1, 0, default));
+        var user = db.Context.Users.Single(x => x.Id == 1);
+        user.AuthVersion = 1;
+        await db.Context.SaveChangesAsync();
+        Assert.False(await access.IsValidAsync(app.Id, 1, 0, default));
+        Assert.True(await access.IsValidAsync(app.Id, 1, 1, default));
+        user.IsDisable = true;
+        await db.Context.SaveChangesAsync();
+        Assert.False(await access.IsValidAsync(app.Id, 1, 1, default));
+        user.IsDisable = false;
+        await db.Context.SaveChangesAsync();
         db.Context.TeamUsers.RemoveRange(db.Context.TeamUsers);
         await db.Context.SaveChangesAsync();
         Assert.Empty(await access.AllowedAsync(app.Id, [1], default));

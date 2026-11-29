@@ -1,4 +1,6 @@
 ﻿using Maomi;
+using Microsoft.AspNetCore.Authentication;
+using MoAI.Subsystem.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Primitives;
 using Microsoft.IdentityModel.Tokens;
@@ -36,9 +38,31 @@ public class ConfigureAuthorizaModule : IModule
 
         context.Services.AddAuthentication(options =>
         {
-            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultAuthenticateScheme = "UserOrDelegation";
+            options.DefaultChallengeScheme = "UserOrDelegation";
         })
+            .AddPolicyScheme("UserOrDelegation", "User or subsystem delegation", options =>
+            {
+                options.ForwardDefaultSelector = context =>
+                {
+                    if (context.Request.Path.StartsWithSegments("/hub/subsys-notifications"))
+                        return SubsystemAuthDefaults.UserScheme;
+                    var header = context.Request.Headers.Authorization.ToString();
+                    var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : string.Empty;
+                    // 未验证的类型仅用于选方案；目标方案仍严格验签、受众和类型。
+                    var reader = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
+                    if (token.Length <= 16384 && reader.CanReadToken(token))
+                    {
+                        try
+                        {
+                            if (reader.ReadJwtToken(token).Header.Typ == SubsystemAuthDefaults.TokenTypeUserAccess)
+                                return SubsystemAuthDefaults.UserScheme;
+                        }
+                        catch (ArgumentException) { }
+                    }
+                    return JwtBearerDefaults.AuthenticationScheme;
+                };
+            })
             .AddJwtBearer(options =>
             {
                 options.TokenValidationParameters = new TokenValidationParameters

@@ -73,6 +73,8 @@ public class DatabasPostgresModule : IModule
 
         context.Services.AddDbContext<DatabaseContext, PostgresDatabaseContext>(contextOptionsBuilder);
 
+        if (Environment.GetCommandLineArgs().Any(x => x is "--export-openapi" or "--export-subsys-openapi")) return;
+
         try
         {
             DbContextOptionsBuilder<PostgresDatabaseContext> options = new();

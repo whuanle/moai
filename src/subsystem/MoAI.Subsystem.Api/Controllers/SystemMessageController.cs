@@ -13,16 +13,6 @@ namespace MoAI.Subsystem.Controllers;
 [Route("/subsys/system/messages")]
 public class SystemMessageController(IMediator mediator) : ControllerBase
 {
-    /// <summary>以 SSO 用户委托证明换取浏览器个人通知凭据，不接受用户 id.</summary>
-    [HttpPost("notification-token")]
-    [AllowAnonymous]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public Task<CreateNotificationTokenResponse> NotificationToken([FromBody] CreateNotificationTokenCommand command, CancellationToken ct)
-    {
-        command.SubsystemId = SystemFaceGuard.RequireCaller(HttpContext).Id;
-        return mediator.Send(command, ct).AsTask();
-    }
-
     /// <summary>
     /// 查询具备本接入准入资格用户的未读数，不返回消息内容.
     /// </summary>

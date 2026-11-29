@@ -16,16 +16,20 @@ public class SubsystemSsoRefreshCommandHandler : IRequestHandler<SubsystemSsoRef
 {
     private readonly DatabaseContext _databaseContext;
     private readonly ISubsystemTokenProvider _tokenProvider;
+    private readonly SubsysUserNotificationAccess _access;
+    private readonly SubsystemUserSessions _sessions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SubsystemSsoRefreshCommandHandler"/> class.
     /// </summary>
     /// <param name="databaseContext">数据库上下文.</param>
     /// <param name="tokenProvider">子系统 token 服务.</param>
-    public SubsystemSsoRefreshCommandHandler(DatabaseContext databaseContext, ISubsystemTokenProvider tokenProvider)
+    public SubsystemSsoRefreshCommandHandler(DatabaseContext databaseContext, ISubsystemTokenProvider tokenProvider, SubsysUserNotificationAccess access, SubsystemUserSessions sessions)
     {
         _databaseContext = databaseContext;
         _tokenProvider = tokenProvider;
+        _access = access;
+        _sessions = sessions;
     }
 
     /// <inheritdoc/>
@@ -50,9 +54,16 @@ public class SubsystemSsoRefreshCommandHandler : IRequestHandler<SubsystemSsoRef
             throw new BusinessException("登录状态已失效，请重新登录.") { StatusCode = 401 };
         }
 
+        var principal = _tokenProvider.ValidateUserToken(request.RefreshToken, refresh: true);
+        if (principal == null
+            || !Guid.TryParseExact(principal.FindFirst(SubsystemAuthDefaults.ClaimSessionId)?.Value, "N", out var sessionId)
+            || !await _sessions.IsActiveAsync(subsystemId, sessionId)
+            || !await _access.IsValidAsync(subsystemId, userId, authVersion, cancellationToken))
+            throw new BusinessException("登录状态已失效，请重新登录.") { StatusCode = 401 };
+
         var subsystem = await _databaseContext.AccessApps
             .Where(x => x.Level == MoAI.Database.Enums.AccessAppLevel.System)
             .FirstAsync(x => x.Id == request.SubsystemId, cancellationToken);
-        return SubsystemSsoExchangeCommandHandler.BuildResponse(_tokenProvider.GenerateUserTokens(subsystem, user.Id, user.AuthVersion), user);
+        return SubsystemSsoExchangeCommandHandler.BuildResponse(_tokenProvider.GenerateUserTokens(subsystem, user.Id, user.AuthVersion, sessionId), user);
     }
 }

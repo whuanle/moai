@@ -57,13 +57,15 @@ public class SubsystemTokenProvider : ISubsystemTokenProvider
     }
 
     /// <inheritdoc/>
-    public (string AccessToken, string RefreshToken, int ExpiresIn) GenerateUserTokens(AccessAppEntity subsysApp, long userId, long authVersion)
+    public (string AccessToken, string RefreshToken, int ExpiresIn) GenerateUserTokens(AccessAppEntity subsysApp, long userId, long authVersion, Guid? sessionId = null)
     {
+        var sid = (sessionId ?? Guid.CreateVersion7()).ToString("N");
         var accessClaims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, userId.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.CreateVersion7().ToString()),
             new(SubsystemAuthDefaults.ClaimSubsystemId, subsysApp.Id.ToString()),
+            new(SubsystemAuthDefaults.ClaimSessionId, sid),
             new(SubsystemAuthDefaults.ClaimAppKey, subsysApp.Key),
             new(AppConst.AuthVersionClaim, authVersion.ToString()),
             new(SubsystemAuthDefaults.ClaimTokenType, SubsystemAuthDefaults.TokenTypeUserAccess),
@@ -76,6 +78,7 @@ public class SubsystemTokenProvider : ISubsystemTokenProvider
             new(JwtRegisteredClaimNames.Sub, userId.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.CreateVersion7().ToString()),
             new(SubsystemAuthDefaults.ClaimSubsystemId, subsysApp.Id.ToString()),
+            new(SubsystemAuthDefaults.ClaimSessionId, sid),
             new(AppConst.AuthVersionClaim, authVersion.ToString()),
             new(SubsystemAuthDefaults.ClaimTokenType, SubsystemAuthDefaults.TokenTypeUserRefresh),
         };
@@ -161,6 +164,23 @@ public class SubsystemTokenProvider : ISubsystemTokenProvider
         return false;
     }
 
+    /// <inheritdoc/>
+    public ClaimsPrincipal? ValidateUserToken(string token, bool refresh = false)
+    {
+        var type = refresh ? SubsystemAuthDefaults.TokenTypeUserRefresh : SubsystemAuthDefaults.TokenTypeUserAccess;
+        var claims = ValidateClaims(token, type);
+        if (claims == null || claims.GetValueOrDefault(SubsystemAuthDefaults.ClaimTokenType) != type
+            || !Guid.TryParse(claims.GetValueOrDefault(SubsystemAuthDefaults.ClaimSubsystemId), out var appId) || appId == Guid.Empty
+            || !Guid.TryParseExact(claims.GetValueOrDefault(SubsystemAuthDefaults.ClaimSessionId), "N", out var sid) || sid == Guid.Empty
+            || !long.TryParse(claims.GetValueOrDefault("sub"), out var userId) || userId <= 0
+            || !long.TryParse(claims.GetValueOrDefault(AppConst.AuthVersionClaim), out var version) || version < 0)
+        {
+            return null;
+        }
+
+        return new ClaimsPrincipal(new ClaimsIdentity(claims.Select(x => new Claim(x.Key, x.Value)), SubsystemAuthDefaults.UserScheme));
+    }
+
     private string CreateToken(List<Claim> claims, string tokenType, TimeSpan lifetime)
     {
         var signingCredentials = new SigningCredentials(new RsaSecurityKey(_rsaProvider.GetPrivateRsa()), SecurityAlgorithms.RsaSha256);
@@ -196,6 +216,7 @@ public class SubsystemTokenProvider : ISubsystemTokenProvider
                 ValidateLifetime = true,
                 ClockSkew = TimeSpan.Zero,
                 ValidTypes = new[] { tokenType },
+                ValidAlgorithms = new[] { SecurityAlgorithms.RsaSha256 },
             }, out _);
 
             return principal.Claims

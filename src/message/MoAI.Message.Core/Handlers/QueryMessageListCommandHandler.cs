@@ -48,8 +48,9 @@ public class QueryMessageListCommandHandler : IRequestHandler<QueryMessageListCo
 
         var total = await query.CountAsync(cancellationToken);
         var items = await query
-            // id 为 identity 自增，倒序即发送时间倒序（避免各库对 DateTimeOffset 排序的兼容问题）
-            .OrderByDescending(x => x.Id)
+            // 未读在前、已读在后，组内 id 倒序即发送时间倒序（id 为 identity 自增，避免各库对 DateTimeOffset 排序的兼容问题）
+            .OrderBy(x => x.IsRead)
+            .ThenByDescending(x => x.Id)
             .Skip((request.PageNo - 1) * request.PageSize)
             .Take(request.PageSize)
             .Select(x => new MessageItem

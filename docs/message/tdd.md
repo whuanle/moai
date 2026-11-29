@@ -24,7 +24,8 @@
 | @MSG-S18 | 浏览器直查 + E2E 回归：unread-count 按登录态统计（修复 Controller 内自建命令丢失 ContextUserId） | PASS（2026-11-01） |
 | @MSG-S19 | [ui/src/pages/account/__tests__/Messages.test.tsx](../../ui/src/pages/account/__tests__/Messages.test.tsx)（页头批量已读/全选批量删除只删已读·未读忽略/仅勾未读删除禁用/选择清空/默认 20 条/无全部已读按钮）+ 浏览器走查（勾选 2 条批量删除 44→42、全选气泡文案、页面级无滚动） | PASS 11/11（2026-11-02；ui typecheck 0、lint 0、vitest 全量 711/711） |
 
-| @MSG-S20 | `../moai_bi/local-dev/platform-message-e2e.mjs` + `MoAI.Message.Tests` | PASS 15/15 E2E、13/13消息回归（2026-11-27） |
+| @MSG-S20 | `../moai_bi/local-dev/platform-message-e2e.mjs` + `MoAI.Message.Tests` | 历史中转E2E15/15、消息回归13/13；浏览器直连改造后E2E待重新执行（2026-11-27） |
+| @MSG-S21 | [tests/MoAI.Message.Tests](../../tests/MoAI.Message.Tests)（MessageHandlerTests.QueryList_ShouldOrderUnreadFirst_ThenRead_WithNewestFirstInsideGroup） | PASS 14/14（2026-11-28） |
 
 说明：
 
@@ -37,7 +38,7 @@
 
 ```bash
 dotnet build src/MoAI/MoAI.csproj        # 0 error
-dotnet test tests/MoAI.Message.Tests     # 单测 13/13
+dotnet test tests/MoAI.Message.Tests     # 单测 14/14
 # 后端运行中（Postgres/Redis/RabbitMQ 可达）：
 node local-dev/message-e2e.mjs
 ```

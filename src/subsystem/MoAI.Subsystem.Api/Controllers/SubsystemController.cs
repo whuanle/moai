@@ -175,6 +175,23 @@ public class SubsystemController : ControllerBase
         return await _mediator.Send(req, ct);
     }
 
+    /// <summary>系统级接入可授权通知渠道目录，不返回渠道配置.</summary>
+    [HttpGet("{id}/notification-channels")]
+    public async Task<List<MoAI.Notification.Commands.IntegrationNotificationChannel>> NotificationChannels(Guid id, CancellationToken ct)
+    {
+        await EnsureRootAsync(ct);
+        return await _mediator.Send(new MoAI.Notification.Commands.QueryIntegrationNotificationChannelsCommand { IntegrationId = id, Management = true }, ct);
+    }
+
+    /// <summary>显式替换该接入通知渠道授权；空清单撤销全部.</summary>
+    [HttpPut("{id}/notification-channels")]
+    public async Task<bool> SetNotificationChannels(Guid id, [FromBody] MoAI.Notification.Commands.SetIntegrationNotificationGrantsCommand command, CancellationToken ct)
+    {
+        await EnsureRootAsync(ct);
+        command.IntegrationId = id;
+        return await _mediator.Send(command, ct);
+    }
+
     private async Task EnsureRootAsync(CancellationToken ct)
     {
         var userState = await _userAccountService.GetUserStateAsync(_userContextProvider.GetUserContext().UserId, ct);

@@ -119,64 +119,6 @@ export interface AdminTransferTeamOwnerCommand extends Parsable {
     userId?: string | null;
 }
 /**
- * Represents a context entry providing additional information to the agent.
- */
-export interface AGUIContext extends Parsable {
-    /**
-     * Gets or sets the description of the context entry.
-     */
-    description?: string | null;
-    /**
-     * Gets or sets the value of the context entry.
-     */
-    value?: string | null;
-}
-export interface AGUIMessage extends Parsable {
-    /**
-     * The id property
-     */
-    id?: string | null;
-    /**
-     * The role property
-     */
-    role?: string | null;
-}
-export interface AGUIResume extends Parsable {
-    /**
-     * The interruptId property
-     */
-    interruptId?: string | null;
-    /**
-     * The payload property
-     */
-    payload?: UntypedNode | null;
-    /**
-     * The status property
-     */
-    status?: string | null;
-}
-/**
- * Represents a tool available for the agent to use.
- */
-export interface AGUITool extends Parsable {
-    /**
-     * Gets or sets the description of the tool.
-     */
-    description?: string | null;
-    /**
-     * Gets or sets arbitrary tool metadata (e.g. a2ui schema).
-     */
-    metadata?: UntypedNode | null;
-    /**
-     * Gets or sets the name of the tool.
-     */
-    name?: string | null;
-    /**
-     * Gets or sets the JSON Schema describing the tool's parameters.
-     */
-    parameters?: UntypedNode | null;
-}
-/**
  * 模型元数据，映射自 MoPlatform models.json 中的模型对象.
  */
 export interface AIChannelModelMeta extends Parsable {
@@ -1521,42 +1463,6 @@ export function createAdminTransferTeamOwnerCommandFromDiscriminatorValue(parseN
     return deserializeIntoAdminTransferTeamOwnerCommand;
 }
 /**
- * Creates a new instance of the appropriate class based on discriminator value
- * @param parseNode The parse node to use to read the discriminator value and create the object
- * @returns {AGUIContext}
- */
-// @ts-ignore
-export function createAGUIContextFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
-    return deserializeIntoAGUIContext;
-}
-/**
- * Creates a new instance of the appropriate class based on discriminator value
- * @param parseNode The parse node to use to read the discriminator value and create the object
- * @returns {AGUIMessage}
- */
-// @ts-ignore
-export function createAGUIMessageFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
-    return deserializeIntoAGUIMessage;
-}
-/**
- * Creates a new instance of the appropriate class based on discriminator value
- * @param parseNode The parse node to use to read the discriminator value and create the object
- * @returns {AGUIResume}
- */
-// @ts-ignore
-export function createAGUIResumeFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
-    return deserializeIntoAGUIResume;
-}
-/**
- * Creates a new instance of the appropriate class based on discriminator value
- * @param parseNode The parse node to use to read the discriminator value and create the object
- * @returns {AGUITool}
- */
-// @ts-ignore
-export function createAGUIToolFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
-    return deserializeIntoAGUITool;
-}
-/**
  * 创建 AI 渠道.
  */
 export interface CreateAIChannelCommand extends Parsable {
@@ -2770,6 +2676,15 @@ export function createInstalledPluginItemFromDiscriminatorValue(parseNode: Parse
 // @ts-ignore
 export function createInstallOnlinePluginCommandFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoInstallOnlinePluginCommand;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {IntegrationNotificationChannel}
+ */
+// @ts-ignore
+export function createIntegrationNotificationChannelFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoIntegrationNotificationChannel;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -5474,15 +5389,6 @@ export function createReviewPublicationCommandFromDiscriminatorValue(parseNode: 
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
- * @returns {RunAgentInput}
- */
-// @ts-ignore
-export function createRunAgentInputFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
-    return deserializeIntoRunAgentInput;
-}
-/**
- * Creates a new instance of the appropriate class based on discriminator value
- * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {RunPluginCommand}
  */
 // @ts-ignore
@@ -5650,6 +5556,15 @@ export function createSendEmailCodeCommandFromDiscriminatorValue(parseNode: Pars
 // @ts-ignore
 export function createSendLoginCodeCommandFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoSendLoginCodeCommand;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {SetIntegrationNotificationGrantsCommand}
+ */
+// @ts-ignore
+export function createSetIntegrationNotificationGrantsCommandFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoSetIntegrationNotificationGrantsCommand;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -7617,53 +7532,6 @@ export function deserializeIntoAdminTransferTeamOwnerCommand(adminTransferTeamOw
  * @returns {Record<string, (node: ParseNode) => void>}
  */
 // @ts-ignore
-export function deserializeIntoAGUIContext(aGUIContext: Partial<AGUIContext> | undefined = {}) : Record<string, (node: ParseNode) => void> {
-    return {
-        "description": n => { aGUIContext.description = n.getStringValue(); },
-        "value": n => { aGUIContext.value = n.getStringValue(); },
-    }
-}
-/**
- * The deserialization information for the current model
- * @returns {Record<string, (node: ParseNode) => void>}
- */
-// @ts-ignore
-export function deserializeIntoAGUIMessage(aGUIMessage: Partial<AGUIMessage> | undefined = {}) : Record<string, (node: ParseNode) => void> {
-    return {
-        "id": n => { aGUIMessage.id = n.getStringValue(); },
-        "role": n => { aGUIMessage.role = n.getStringValue(); },
-    }
-}
-/**
- * The deserialization information for the current model
- * @returns {Record<string, (node: ParseNode) => void>}
- */
-// @ts-ignore
-export function deserializeIntoAGUIResume(aGUIResume: Partial<AGUIResume> | undefined = {}) : Record<string, (node: ParseNode) => void> {
-    return {
-        "interruptId": n => { aGUIResume.interruptId = n.getStringValue(); },
-        "payload": n => { aGUIResume.payload = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
-        "status": n => { aGUIResume.status = n.getStringValue(); },
-    }
-}
-/**
- * The deserialization information for the current model
- * @returns {Record<string, (node: ParseNode) => void>}
- */
-// @ts-ignore
-export function deserializeIntoAGUITool(aGUITool: Partial<AGUITool> | undefined = {}) : Record<string, (node: ParseNode) => void> {
-    return {
-        "description": n => { aGUITool.description = n.getStringValue(); },
-        "metadata": n => { aGUITool.metadata = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
-        "name": n => { aGUITool.name = n.getStringValue(); },
-        "parameters": n => { aGUITool.parameters = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
-    }
-}
-/**
- * The deserialization information for the current model
- * @returns {Record<string, (node: ParseNode) => void>}
- */
-// @ts-ignore
 export function deserializeIntoAIChannelModelMeta(aIChannelModelMeta: Partial<AIChannelModelMeta> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "contextWindow": n => { aIChannelModelMeta.contextWindow = n.getNumberValue(); },
@@ -9267,6 +9135,25 @@ export function deserializeIntoInstalledPluginItem(installedPluginItem: Partial<
 export function deserializeIntoInstallOnlinePluginCommand(installOnlinePluginCommand: Partial<InstallOnlinePluginCommand> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "platformPluginId": n => { installOnlinePluginCommand.platformPluginId = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoIntegrationNotificationChannel(integrationNotificationChannel: Partial<IntegrationNotificationChannel> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "authorized": n => { integrationNotificationChannel.authorized = n.getBooleanValue(); },
+        "description": n => { integrationNotificationChannel.description = n.getStringValue(); },
+        "enabled": n => { integrationNotificationChannel.enabled = n.getBooleanValue(); },
+        "id": n => { integrationNotificationChannel.id = n.getStringValue(); },
+        "name": n => { integrationNotificationChannel.name = n.getStringValue(); },
+        "requiresEmail": n => { integrationNotificationChannel.requiresEmail = n.getBooleanValue(); },
+        "requiresPhone": n => { integrationNotificationChannel.requiresPhone = n.getBooleanValue(); },
+        "requiresTemplate": n => { integrationNotificationChannel.requiresTemplate = n.getBooleanValue(); },
+        "requiresUsers": n => { integrationNotificationChannel.requiresUsers = n.getBooleanValue(); },
+        "type": n => { integrationNotificationChannel.type = n.getEnumValue<NotificationChannelType>(NotificationChannelTypeObject); },
     }
 }
 /**
@@ -12929,24 +12816,6 @@ export function deserializeIntoReviewPublicationCommand(reviewPublicationCommand
  * @returns {Record<string, (node: ParseNode) => void>}
  */
 // @ts-ignore
-export function deserializeIntoRunAgentInput(runAgentInput: Partial<RunAgentInput> | undefined = {}) : Record<string, (node: ParseNode) => void> {
-    return {
-        "context": n => { runAgentInput.context = n.getCollectionOfObjectValues<AGUIContext>(createAGUIContextFromDiscriminatorValue); },
-        "forwardedProps": n => { runAgentInput.forwardedProps = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
-        "messages": n => { runAgentInput.messages = n.getCollectionOfObjectValues<AGUIMessage>(createAGUIMessageFromDiscriminatorValue); },
-        "parentRunId": n => { runAgentInput.parentRunId = n.getStringValue(); },
-        "resume": n => { runAgentInput.resume = n.getCollectionOfObjectValues<AGUIResume>(createAGUIResumeFromDiscriminatorValue); },
-        "runId": n => { runAgentInput.runId = n.getStringValue(); },
-        "state": n => { runAgentInput.state = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
-        "threadId": n => { runAgentInput.threadId = n.getStringValue(); },
-        "tools": n => { runAgentInput.tools = n.getCollectionOfObjectValues<AGUITool>(createAGUIToolFromDiscriminatorValue); },
-    }
-}
-/**
- * The deserialization information for the current model
- * @returns {Record<string, (node: ParseNode) => void>}
- */
-// @ts-ignore
 export function deserializeIntoRunPluginCommand(runPluginCommand: Partial<RunPluginCommand> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "configJson": n => { runPluginCommand.configJson = n.getStringValue(); },
@@ -13243,6 +13112,16 @@ export function deserializeIntoSendLoginCodeCommand(sendLoginCodeCommand: Partia
         "contextClientIp": n => { sendLoginCodeCommand.contextClientIp = n.getStringValue(); },
         "contextUserAgent": n => { sendLoginCodeCommand.contextUserAgent = n.getStringValue(); },
         "userName": n => { sendLoginCodeCommand.userName = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoSetIntegrationNotificationGrantsCommand(setIntegrationNotificationGrantsCommand: Partial<SetIntegrationNotificationGrantsCommand> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "channelIds": n => { setIntegrationNotificationGrantsCommand.channelIds = n.getCollectionOfPrimitiveValues<string>(); },
     }
 }
 /**
@@ -15848,6 +15727,48 @@ export interface InstallOnlinePluginCommand extends Parsable {
      * MoPlatform 插件 id.
      */
     platformPluginId?: string | null;
+}
+export interface IntegrationNotificationChannel extends Parsable {
+    /**
+     * The authorized property
+     */
+    authorized?: boolean | null;
+    /**
+     * The description property
+     */
+    description?: string | null;
+    /**
+     * The enabled property
+     */
+    enabled?: boolean | null;
+    /**
+     * The id property
+     */
+    id?: string | null;
+    /**
+     * The name property
+     */
+    name?: string | null;
+    /**
+     * The requiresEmail property
+     */
+    requiresEmail?: boolean | null;
+    /**
+     * The requiresPhone property
+     */
+    requiresPhone?: boolean | null;
+    /**
+     * The requiresTemplate property
+     */
+    requiresTemplate?: boolean | null;
+    /**
+     * The requiresUsers property
+     */
+    requiresUsers?: boolean | null;
+    /**
+     * 通知渠道类型：通知中心支持的外部触达渠道，新渠道扩枚举接入.
+     */
+    type?: NotificationChannelType | null;
 }
 /**
  * KeyValueBool.
@@ -22144,47 +22065,6 @@ export interface ReviewPublicationCommand extends Parsable {
     reviewComment?: string | null;
 }
 /**
- * Input payload for running an AG-UI agent.
- */
-export interface RunAgentInput extends Parsable {
-    /**
-     * Gets or sets contextual information for the agent.
-     */
-    context?: AGUIContext[] | null;
-    /**
-     * Gets or sets additional forwarded properties from the client.
-     */
-    forwardedProps?: UntypedNode | null;
-    /**
-     * Gets or sets the conversation messages.
-     */
-    messages?: AGUIMessage[] | null;
-    /**
-     * Gets or sets the parent run identifier for branching/time travel.
-     */
-    parentRunId?: string | null;
-    /**
-     * Gets or sets the resume entries for continuing an interrupted run.Each entry addresses one interrupt from the previous run.
-     */
-    resume?: AGUIResume[] | null;
-    /**
-     * Gets or sets the run identifier.
-     */
-    runId?: string | null;
-    /**
-     * Gets or sets the state to pass to the agent.
-     */
-    state?: UntypedNode | null;
-    /**
-     * Gets or sets the thread identifier.
-     */
-    threadId?: string | null;
-    /**
-     * Gets or sets the tools available to the agent.
-     */
-    tools?: AGUITool[] | null;
-}
-/**
  * 执行插件，由执行引擎按 key 解析并运行.
  */
 export interface RunPluginCommand extends Parsable {
@@ -22875,53 +22755,6 @@ export function serializeAdminTransferTeamOwnerCommand(writer: SerializationWrit
     if (adminTransferTeamOwnerCommand) {
         writer.writeStringValue("teamId", adminTransferTeamOwnerCommand.teamId);
         writer.writeStringValue("userId", adminTransferTeamOwnerCommand.userId);
-    }
-}
-/**
- * Serializes information the current object
- * @param writer Serialization writer to use to serialize this model
- */
-// @ts-ignore
-export function serializeAGUIContext(writer: SerializationWriter, aGUIContext: Partial<AGUIContext> | undefined | null = {}) : void {
-    if (aGUIContext) {
-        writer.writeStringValue("description", aGUIContext.description);
-        writer.writeStringValue("value", aGUIContext.value);
-    }
-}
-/**
- * Serializes information the current object
- * @param writer Serialization writer to use to serialize this model
- */
-// @ts-ignore
-export function serializeAGUIMessage(writer: SerializationWriter, aGUIMessage: Partial<AGUIMessage> | undefined | null = {}) : void {
-    if (aGUIMessage) {
-        writer.writeStringValue("id", aGUIMessage.id);
-        writer.writeStringValue("role", aGUIMessage.role);
-    }
-}
-/**
- * Serializes information the current object
- * @param writer Serialization writer to use to serialize this model
- */
-// @ts-ignore
-export function serializeAGUIResume(writer: SerializationWriter, aGUIResume: Partial<AGUIResume> | undefined | null = {}) : void {
-    if (aGUIResume) {
-        writer.writeStringValue("interruptId", aGUIResume.interruptId);
-        writer.writeObjectValue("payload", aGUIResume.payload);
-        writer.writeStringValue("status", aGUIResume.status);
-    }
-}
-/**
- * Serializes information the current object
- * @param writer Serialization writer to use to serialize this model
- */
-// @ts-ignore
-export function serializeAGUITool(writer: SerializationWriter, aGUITool: Partial<AGUITool> | undefined | null = {}) : void {
-    if (aGUITool) {
-        writer.writeStringValue("description", aGUITool.description);
-        writer.writeObjectValue("metadata", aGUITool.metadata);
-        writer.writeStringValue("name", aGUITool.name);
-        writer.writeObjectValue("parameters", aGUITool.parameters);
     }
 }
 /**
@@ -24533,6 +24366,25 @@ export function serializeInstalledPluginItem(writer: SerializationWriter, instal
 export function serializeInstallOnlinePluginCommand(writer: SerializationWriter, installOnlinePluginCommand: Partial<InstallOnlinePluginCommand> | undefined | null = {}) : void {
     if (installOnlinePluginCommand) {
         writer.writeStringValue("platformPluginId", installOnlinePluginCommand.platformPluginId);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeIntegrationNotificationChannel(writer: SerializationWriter, integrationNotificationChannel: Partial<IntegrationNotificationChannel> | undefined | null = {}) : void {
+    if (integrationNotificationChannel) {
+        writer.writeBooleanValue("authorized", integrationNotificationChannel.authorized);
+        writer.writeStringValue("description", integrationNotificationChannel.description);
+        writer.writeBooleanValue("enabled", integrationNotificationChannel.enabled);
+        writer.writeStringValue("id", integrationNotificationChannel.id);
+        writer.writeStringValue("name", integrationNotificationChannel.name);
+        writer.writeBooleanValue("requiresEmail", integrationNotificationChannel.requiresEmail);
+        writer.writeBooleanValue("requiresPhone", integrationNotificationChannel.requiresPhone);
+        writer.writeBooleanValue("requiresTemplate", integrationNotificationChannel.requiresTemplate);
+        writer.writeBooleanValue("requiresUsers", integrationNotificationChannel.requiresUsers);
+        writer.writeEnumValue<NotificationChannelType>("type", integrationNotificationChannel.type);
     }
 }
 /**
@@ -28195,24 +28047,6 @@ export function serializeReviewPublicationCommand(writer: SerializationWriter, r
  * @param writer Serialization writer to use to serialize this model
  */
 // @ts-ignore
-export function serializeRunAgentInput(writer: SerializationWriter, runAgentInput: Partial<RunAgentInput> | undefined | null = {}) : void {
-    if (runAgentInput) {
-        writer.writeCollectionOfObjectValues<AGUIContext>("context", runAgentInput.context, serializeAGUIContext);
-        writer.writeObjectValue("forwardedProps", runAgentInput.forwardedProps);
-        writer.writeCollectionOfObjectValues<AGUIMessage>("messages", runAgentInput.messages, serializeAGUIMessage);
-        writer.writeStringValue("parentRunId", runAgentInput.parentRunId);
-        writer.writeCollectionOfObjectValues<AGUIResume>("resume", runAgentInput.resume, serializeAGUIResume);
-        writer.writeStringValue("runId", runAgentInput.runId);
-        writer.writeObjectValue("state", runAgentInput.state);
-        writer.writeStringValue("threadId", runAgentInput.threadId);
-        writer.writeCollectionOfObjectValues<AGUITool>("tools", runAgentInput.tools, serializeAGUITool);
-    }
-}
-/**
- * Serializes information the current object
- * @param writer Serialization writer to use to serialize this model
- */
-// @ts-ignore
 export function serializeRunPluginCommand(writer: SerializationWriter, runPluginCommand: Partial<RunPluginCommand> | undefined | null = {}) : void {
     if (runPluginCommand) {
         writer.writeStringValue("configJson", runPluginCommand.configJson);
@@ -28509,6 +28343,16 @@ export function serializeSendLoginCodeCommand(writer: SerializationWriter, sendL
         writer.writeStringValue("contextClientIp", sendLoginCodeCommand.contextClientIp);
         writer.writeStringValue("contextUserAgent", sendLoginCodeCommand.contextUserAgent);
         writer.writeStringValue("userName", sendLoginCodeCommand.userName);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeSetIntegrationNotificationGrantsCommand(writer: SerializationWriter, setIntegrationNotificationGrantsCommand: Partial<SetIntegrationNotificationGrantsCommand> | undefined | null = {}) : void {
+    if (setIntegrationNotificationGrantsCommand) {
+        writer.writeCollectionOfPrimitiveValues<string>("channelIds", setIntegrationNotificationGrantsCommand.channelIds);
     }
 }
 /**
@@ -30541,6 +30385,12 @@ export function serializeWorkflowNodeExecution(writer: SerializationWriter, work
         writer.writeStringValue("startedAt", workflowNodeExecution.startedAt);
         writer.writeStringValue("state", workflowNodeExecution.state);
     }
+}
+export interface SetIntegrationNotificationGrantsCommand extends Parsable {
+    /**
+     * The channelIds property
+     */
+    channelIds?: string[] | null;
 }
 /**
  * 上架或下架已安装在线插件；不提供卸载操作.

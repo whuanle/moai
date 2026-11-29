@@ -122,6 +122,32 @@ public class MessageHandlerTests
     }
 
     [Fact]
+    public async Task QueryList_ShouldOrderUnreadFirst_ThenRead_WithNewestFirstInsideGroup()
+    {
+        using var db = TestSqliteContext.Create();
+        db.Context.Messages.AddRange(
+            MessageTestSeed.Message(1, title: "旧已读", isRead: true),
+            MessageTestSeed.Message(1, title: "旧未读", isRead: false),
+            MessageTestSeed.Message(2, title: "他人", isRead: false));
+        await db.Context.SaveChangesAsync();
+        db.Context.Messages.AddRange(
+            MessageTestSeed.Message(1, title: "新已读", isRead: true),
+            MessageTestSeed.Message(1, title: "新未读", isRead: false));
+        await db.Context.SaveChangesAsync();
+
+        var handler = CreateListHandler(db);
+        var result = await handler.Handle(new QueryMessageListCommand
+        {
+            ContextUserId = 1,
+            PageNo = 1,
+            PageSize = 10,
+        }, CancellationToken.None);
+
+        Assert.Equal(4, result.Total);
+        Assert.Equal(new[] { "新未读", "旧未读", "新已读", "旧已读" }, result.Items.Select(x => x.Title).ToArray());
+    }
+
+    [Fact]
     public async Task QueryList_ShouldThrow_WhenPageSizeOutOfRange()
     {
         await Assert.ThrowsAsync<FluentValidation.ValidationException>(async () =>

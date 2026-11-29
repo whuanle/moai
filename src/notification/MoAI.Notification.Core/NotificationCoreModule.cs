@@ -16,6 +16,8 @@ public class NotificationCoreModule : IModule
     /// <inheritdoc/>
     public void ConfigureServices(ServiceContext context)
     {
+        context.Services.AddHostedService<MoAI.Notification.Services.IntegrationNotificationWorker>();
+
         // 外部渠道 HTTP 客户端：统一 15s 超时，避免慢渠道拖垮后台任务
         context.Services.AddHttpClient(SenderHttp.HttpClientName, client =>
         {

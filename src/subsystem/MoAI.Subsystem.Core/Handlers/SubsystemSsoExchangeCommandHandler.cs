@@ -17,6 +17,7 @@ public class SubsystemSsoExchangeCommandHandler : IRequestHandler<SubsystemSsoEx
     private readonly DatabaseContext _databaseContext;
     private readonly ISubsystemSsoCodeStore _codeStore;
     private readonly ISubsystemTokenProvider _tokenProvider;
+    private readonly SubsysUserNotificationAccess _access;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SubsystemSsoExchangeCommandHandler"/> class.
@@ -24,11 +25,12 @@ public class SubsystemSsoExchangeCommandHandler : IRequestHandler<SubsystemSsoEx
     /// <param name="databaseContext">数据库上下文.</param>
     /// <param name="codeStore">委托码存储.</param>
     /// <param name="tokenProvider">子系统 token 服务.</param>
-    public SubsystemSsoExchangeCommandHandler(DatabaseContext databaseContext, ISubsystemSsoCodeStore codeStore, ISubsystemTokenProvider tokenProvider)
+    public SubsystemSsoExchangeCommandHandler(DatabaseContext databaseContext, ISubsystemSsoCodeStore codeStore, ISubsystemTokenProvider tokenProvider, SubsysUserNotificationAccess access)
     {
         _databaseContext = databaseContext;
         _codeStore = codeStore;
         _tokenProvider = tokenProvider;
+        _access = access;
     }
 
     /// <inheritdoc/>
@@ -57,6 +59,8 @@ public class SubsystemSsoExchangeCommandHandler : IRequestHandler<SubsystemSsoEx
         var subsystem = await _databaseContext.AccessApps
             .Where(x => x.Level == MoAI.Database.Enums.AccessAppLevel.System)
             .FirstAsync(x => x.Id == request.SubsystemId, cancellationToken);
+        if (!await _access.IsValidAsync(subsystem.Id, user.Id, user.AuthVersion, cancellationToken))
+            throw new BusinessException("用户未获子系统授权.") { StatusCode = 403 };
         return BuildResponse(_tokenProvider.GenerateUserTokens(subsystem, user.Id, user.AuthVersion), user);
     }
 

@@ -391,6 +391,9 @@ local-dev/system.*-e2e.json
 # 独立输出目录的后端构建产物（宿主 bin 被并行实例锁定时用 -o local-dev/backend-dist 验证）
 local-dev/backend-dist/
 local-dev/backend-*.log
+# 验证用的独立发布目录（含 rsa_private.key 与全部依赖 dll，勿提交）
+local-dev/delegation-runtime/
+local-dev/notification-integration-dist/
 /tmp/
 
 # Docker Compose 环境变量（含基础设施密码，勿提交）

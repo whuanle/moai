@@ -7,7 +7,7 @@ using MoAI.Org.Services;
 namespace MoAI.Subsystem.Services;
 
 /// <summary>
-/// 个人通知的实时准入校验；批量查询，不使用可能过期的授权缓存.
+/// 用户委托的实时准入校验；REST、刷新与通知共用，不使用过期授权缓存.
 /// </summary>
 [InjectOnScoped]
 public class SubsysUserNotificationAccess(DatabaseContext databaseContext)

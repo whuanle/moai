@@ -76,7 +76,7 @@ ui/src/pages/sso/SsoAuthorize.tsx（/sso/authorize 公开跳转页；未登录�
 5. **appid 语义**：子系统 root 自选（`^[a-zA-Z][a-zA-Z0-9_-]{1,39}$`，禁 `moai-` 保留前缀）创建后不可改；**应用接入为结构化自校验 appid**（公网防扫描）：`moai-sa-` + Base64Url(实体 Guid 16B + HMAC-SHA256 截断 4B) = 35 字符，HMAC key 由 SystemOptions.AES 派生（`ISubsystemAppIdCodec`，更换 AES 会使全部结构化 appid 失效）——中间件本地校验真伪并反解主键按 Id 点查，伪造/打错/扫描请求不打库（蓄意构造合法 appid 需 2^32 次本地尝试/条）；**存量随机格式（40 字符）按长度分派**继续走 Key 等值查询，两格式并存长期兼容；软删除释放可复用；列表中应用接入仅回显 keyPrefix（appid=直连凭证不回显原文）。
 6. **授权范围=团队维度∪组织维度**（仅子系统，SSO 门禁）：`allTeams`/`specifiedTeams`（空清单=仅组织授权）+ org_grant 方向 self/up/down，任一命中即放通；root 列表回显 authorizedTeams/authorizedOrgs（名称缺失回退 #id）。
 7. **三面路由隔离**：协作面 `/api/subsys/*` 独立 openapi（/openapi/subsys.json 全环境暴露）；管理面与用户面走内部 v1 JWT。
-8. **委托 SSO**：MoAI 当简化 IdP——登录用户 `POST /api/subsystem/sso/code` 换一次性委托码（Redis 60s 原子消费）；机器面 `POST /api/subsys/sso/exchange` 兑换用户委托 token（access 2h/refresh 7d，typ=subsystem_user_*）；签发前置校验「团队∪组织授权并集」，兑换/刷新不复查授权。**仅子系统行可参与**（应用接入行 appType 过滤 404，且 CallbackUrls 恒空）。**多回调地址白名单**：子系统可注册多个入口（测试/生产等，≤10 个），引导跳转 `/sso/authorize?client=<appid>&redirect_uri=<可选>` 指定本次入口——传入须精确命中注册列表（否则 403），缺省取列表第一个。
+8. **委托 SSO**：MoAI 当简化 IdP——登录用户 `POST /api/subsystem/sso/code` 换一次性委托码（Redis 60s 原子消费）；机器面 `POST /api/subsys/sso/exchange` 兑换用户委托 token（access 2h/refresh 7d，typ=subsystem_user_*）；签发、兑换、刷新与用户请求均复查团队∪组织准入，access/refresh 绑定同一可撤销委托会话。**仅子系统行可参与**（应用接入行 appType 过滤 404，且 CallbackUrls 恒空）。**多回调地址白名单**：子系统可注册多个入口（测试/生产等，≤10 个），引导跳转 `/sso/authorize?client=<appid>&redirect_uri=<可选>` 指定本次入口——传入须精确命中注册列表（否则 403），缺省取列表第一个。
 9. **前端单列表**：`/admin/integrations` 一个列表承载两类接入（类型列区分），新建时类型 Radio（编辑锁定）；应用接入新建即用，子系统展开回调与授权配置。
 10. **接入头像**（子系统与应用接入通用，[@SUB-S67](./bdd.md#sub-s67)~[@SUB-S70](./bdd.md#sub-s70)）：照插件/应用头像同款模式——前端 `AvatarUpload` 选图即压缩直传存储（pre_upload_image→PUT→complate_url），弹窗内暂存 objectKey，**随 Create/Update 命令一并登记**（无独立 avatar 端点，取消弹窗即放弃）；Handler 经 `SubsysAvatarGuard` 校验 objectKey 已完成上传登记（伪造/未完成 404）；Update 语义 null=不修改（停用切换等调用不受影响）、非空=校验后替换。列表名称列 36px 头像展示，`SubsysAppItem.avatarPath` 回显。存量库补列：[asserts/access_app_avatar.sql](../../asserts/access_app_avatar.sql) + 启动幂等 DDL。
 11. **访问用户 token 颁发（2026-11-13，[../app/sdd.md](../app/sdd.md) 决策 D57）**：新增 `POST /api/subsys/system/app-tokens`（`SystemAppAccessController`，`SystemFaceGuard` 门禁，任一系统级接入可用）——入参 `{appId, oauthProviderId, oauthSub, oauthUnionId?, nickName?}`，按 `user_oauth_connection`（同渠道 sub 或 unionId 任一命中）换算站内用户：未绑定时本次请求自动建户并绑定（响应 `userCreated=true`，已绑定返回 `userCreated=false`）、多匹配 409、用户禁用 403、目标非内部应用 400、未发布/访问点关闭 403。签发 `typ=normal` 外部 JWT（sub=站内用户 id、claim appid 绑定单应用、`tokenType=accessuser`），响应回显 `userId/userName/nickName/appId`；刷新按库重验用户未禁用 + 应用发布 + 访问点开启。**注意 404 是业务拒绝不是资源不存在泄露**（不绑定即拒绝，符合「没有用户必须先建用户」的产品语义）。用户 upsert 同步扩展 `oauthProviderId/oauthSub/oauthUnionId` 与响应 `oauthBound`，绑定冲突在写用户前校验。
@@ -104,12 +104,12 @@ ui/src/pages/sso/SsoAuthorize.tsx（/sso/authorize 公开跳转页；未登录�
 
 - `SystemMessageController` + `SendSubsysMessageCommand` + `SubsysMessageAudienceResolver`：全员/人员/多团队/组织 self/up/down 包含并集减排除并集，批量查询去重，只投递启用用户；来源固定 `subsystem:{接入id}`，不写临时组织授权。组织方向共用 `OrgRoleScopeMatcher`。
 - 发送允许全部系统级接入、受众可达全平台；128KiB 请求、每侧人员≤1000/团队≤100/组织≤100，30次/分钟/接入；单次落库事务，MQ每500人分批，非幂等POST不自动重试。
-- 个人通知另走 `/hub/subsys-notifications`：仅开放SSO的子系统，Subscribe整体替换≤5000用户，每30s续租（120s租约）；Redis按用户记录接入＋连接，分发前批量重验实时团队∪组织准入。原机器事件索引与用户Hub不变。
+- 浏览器以通用 SSO 用户 access 直连普通用户 API 与 `/hub/subsys-notifications`，`SubsystemUser` 独立方案严格校验签名/类型/受众、原始版本、当前准入及会话撤销；转换标准用户上下文，业务权限仍由原服务控制，不接受机器或 refresh。通知无专属 token，Hub 自动订阅本人，逐投递重验准入/版本/会话，Origin 匹配注册回调来源；普通站内 Hub 不接收委托。
 - `IUserEventSink` 从原消息消费旁路分发仅 `message.new` 信号，不含正文；跨实例经现有backplane定向到订阅连接。未读数支持批量回查，仅返回获准用户，不提供消息内容；消息仍只存原表，无新schema。
 
 ## 后续规划（本期不做）
 
-- 用户委托 token 的对话/模型/知识库能力面接入、临时 MCP 注入、OSS 预签名代理与配额。
+- 临时 MCP 注入、OSS 预签名代理与配额；用户委托已接入普通用户 API，仍受各业务资源授权控制。
 
 ## 已知问题
 

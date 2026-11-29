@@ -11,7 +11,8 @@
 		<ProjectReference Include="..\..\app\MoAI.App.Shared\MoAI.App.Shared.csproj" />
 		<ProjectReference Include="..\..\org\MoAI.Org.Shared\MoAI.Org.Shared.csproj" />
 		<ProjectReference Include="..\..\team\MoAI.Team.Shared\MoAI.Team.Shared.csproj" />
-		<ProjectReference Include="..\MoAI.Subsystem.Shared\MoAI.Subsystem.Shared.csproj" />
+			<ProjectReference Include="..\..\notification\MoAI.Notification.Shared\MoAI.Notification.Shared.csproj" />
+			<ProjectReference Include="..\MoAI.Subsystem.Shared\MoAI.Subsystem.Shared.csproj" />
 	</ItemGroup>
 
 </Project>

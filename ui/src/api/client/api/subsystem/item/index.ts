@@ -4,6 +4,8 @@
 // @ts-ignore
 import { createBusinessValidationResultFromDiscriminatorValue, createEmptyCommandResponseFromDiscriminatorValue, serializeEmptyCommandResponse, serializeUpdateSubsysAppCommand, type BusinessValidationResult, type EmptyCommandResponse, type UpdateSubsysAppCommand } from '../../../models/index.js';
 // @ts-ignore
+import { NotificationChannelsRequestBuilderRequestsMetadata, type NotificationChannelsRequestBuilder } from './notificationChannels/index.js';
+// @ts-ignore
 import { OrgGrantsRequestBuilderRequestsMetadata, type OrgGrantsRequestBuilder } from './orgGrants/index.js';
 // @ts-ignore
 import { ResetSecretRequestBuilderRequestsMetadata, type ResetSecretRequestBuilder } from './resetSecret/index.js';
@@ -18,6 +20,10 @@ import { type BaseRequestBuilder, type KeysToExcludeForNavigationMetadata, type 
  * Builds and executes requests for operations under /api/subsystem/{id}
  */
 export interface SubsystemItemRequestBuilder extends BaseRequestBuilder<SubsystemItemRequestBuilder> {
+    /**
+     * The notificationChannels property
+     */
+    get notificationChannels(): NotificationChannelsRequestBuilder;
     /**
      * The orgGrants property
      */
@@ -79,6 +85,9 @@ export const SubsystemItemRequestBuilderUriTemplate = "{+baseurl}/api/subsystem/
  * Metadata for all the navigation properties in the request builder.
  */
 export const SubsystemItemRequestBuilderNavigationMetadata: Record<Exclude<keyof SubsystemItemRequestBuilder, KeysToExcludeForNavigationMetadata>, NavigationMetadata> = {
+    notificationChannels: {
+        requestsMetadata: NotificationChannelsRequestBuilderRequestsMetadata,
+    },
     orgGrants: {
         requestsMetadata: OrgGrantsRequestBuilderRequestsMetadata,
     },

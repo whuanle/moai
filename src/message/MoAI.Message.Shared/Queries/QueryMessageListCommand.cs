@@ -8,7 +8,7 @@ using MoAI.Message.Queries.Responses;
 namespace MoAI.Message.Queries;
 
 /// <summary>
-/// 分页查询我的站内信，按创建时间倒序.
+/// 分页查询我的站内信，未读在前、已读在后，组内按创建时间倒序.
 /// </summary>
 public class QueryMessageListCommand : PagedParamter, IRequest<QueryMessageListCommandResponse>, IModelValidator<QueryMessageListCommand>, IUserIdContext
 {
