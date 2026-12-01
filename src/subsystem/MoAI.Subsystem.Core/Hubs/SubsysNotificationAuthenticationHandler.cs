@@ -32,14 +32,12 @@ public class SubsysNotificationAuthenticationHandler(
             || !await access.IsValidAsync(appId, userId, version, Context.RequestAborted))
             return AuthenticateResult.Fail("Notification credential invalid.");
 
-        // WebSocket 不受 CORS 预检保护，Origin 需与注册的子系统回调来源匹配。
+        // WebSocket 不受 CORS 预检保护，Origin 需与注册的子系统基地址同源（scheme+host+port）。
         var origin = Request.Headers.Origin.ToString();
         if (!string.IsNullOrEmpty(origin))
         {
-            var callbacks = await database.AccessApps.Where(x => x.Id == appId).Select(x => x.CallbackUrls).SingleAsync(Context.RequestAborted);
-            if (!Uri.TryCreate(origin, UriKind.Absolute, out var incoming)
-                || !SubsystemCallbacks.Parse(callbacks).Any(x => Uri.TryCreate(x, UriKind.Absolute, out var callback)
-                    && string.Equals(callback.GetLeftPart(UriPartial.Authority), incoming.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase)))
+            var row = await database.AccessApps.Where(x => x.Id == appId).Select(x => new { x.BaseUrl, x.CallbackUrls }).SingleAsync(Context.RequestAborted);
+            if (!SubsystemBaseUrl.IsSameOrigin(origin, SubsystemBaseUrl.GetEffective(row.BaseUrl, row.CallbackUrls)))
                 return AuthenticateResult.Fail("Notification origin denied.");
         }
 

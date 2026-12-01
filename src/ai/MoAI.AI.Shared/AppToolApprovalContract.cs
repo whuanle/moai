@@ -36,7 +36,12 @@ public static class AppToolApprovalContract
     /// （知识库/图谱检索一次调用覆盖全部绑定资源，按「全部绑定资源均自动放通才放行」判定）；
     /// 内部工具（长期记忆 memory、子代理 subagent）不拦截.
     /// </summary>
-    public static readonly string[] RequireApprovalKinds = ["sandbox", "dynamic", "static", "mcp", "openapi", "workflow", "agentapp", "skill", "wiki", "graph"];
+    public static readonly string[] RequireApprovalKinds = ["sandbox", "dynamic", "static", "mcp", "openapi", "workflow", "agentapp", "skill", "wiki", "graph", "subsystem"];
+
+    /// <summary>
+    /// 子系统能力工具的来源类型（子系统开放面 MCP 工具）.
+    /// </summary>
+    public const string KindSubsystem = "subsystem";
 
     /// <summary>
     /// 沙箱工具的来源类型（运行代码/Shell/文件读写等）.

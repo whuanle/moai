@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MoAI.App.Models;
 
 namespace MoAI.App;
 
@@ -170,4 +171,20 @@ internal static class AppAgentConfigJson
             return JsonSerializer.SerializeToElement(new Dictionary<string, object?>());
         }
     }
+
+    /// <summary>
+    /// 解析 JSON 对象数组（绑定的子系统能力工具）；空串/非法/非法元素返回空列表.
+    /// </summary>
+    /// <param name="json">JSON 文本，如 <c>[{"subsystemId":"...","capabilityId":"telemetry","tool":"search_logs"}]</c>.</param>
+    /// <returns>绑定列表.</returns>
+    public static List<AppAgentSubsystemToolBinding> ParseSubsystemTools(string? json)
+        => AppAgentSubsystemToolJson.Parse(json);
+
+    /// <summary>
+    /// 序列化子系统能力工具绑定列表为 JSON 数组文本.
+    /// </summary>
+    /// <param name="bindings">绑定列表.</param>
+    /// <returns>JSON 文本.</returns>
+    public static string SerializeSubsystemTools(IEnumerable<AppAgentSubsystemToolBinding> bindings)
+        => AppAgentSubsystemToolJson.Serialize(bindings);
 }

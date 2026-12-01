@@ -49,22 +49,12 @@ public class SubsystemSsoAuthorizeCommandHandler : IRequestHandler<SubsystemSsoA
             throw new BusinessException("子系统已停用.") { StatusCode = 403 };
         }
 
-        // 回调地址白名单：子系统可注册多个入口（测试/生产等）；redirect_uri 传入时须精确命中，缺省取注册列表第一个
-        var callbacks = SubsystemCallbacks.Parse(subsystem.CallbackUrls);
-        if (callbacks.Count == 0)
+        // 回跳地址 = 注册基地址 + 协议固定路径 /sso/callback，服务端拼接（不接受子系统自带回调，防套层）；
+        // 存量未迁移行回退解析 callback_urls 首项 origin
+        var baseUrl = SubsystemBaseUrl.GetEffective(subsystem.BaseUrl, subsystem.CallbackUrls);
+        if (baseUrl.Length == 0)
         {
-            throw new BusinessException("该子系统未配置登录回调地址，暂不支持委托登录.") { StatusCode = 403 };
-        }
-
-        string callback;
-        if (string.IsNullOrWhiteSpace(request.RedirectUri))
-        {
-            callback = callbacks[0];
-        }
-        else
-        {
-            callback = callbacks.FirstOrDefault(x => string.Equals(x, request.RedirectUri, StringComparison.Ordinal))
-                ?? throw new BusinessException("回调地址未在子系统注册列表内.") { StatusCode = 403 };
+            throw new BusinessException("该子系统未配置子系统地址，暂不支持委托登录.") { StatusCode = 403 };
         }
 
         // 授权门禁：团队维度与组织维度任一命中即放通（并集），与 SSO 预检共用同一判定规则
@@ -80,7 +70,7 @@ public class SubsystemSsoAuthorizeCommandHandler : IRequestHandler<SubsystemSsoA
         return new SubsystemSsoAuthorizeCommandResponse
         {
             Code = code,
-            CallbackUrl = callback,
+            CallbackUrl = SubsystemBaseUrl.BuildCallbackUrl(baseUrl),
             Name = subsystem.Name,
         };
     }

@@ -17,13 +17,13 @@ namespace MoAI.Subsystem.Client.ApiSdk.Models
         public global::MoAI.Subsystem.Client.ApiSdk.Models.AccessAppType? AppType { get; set; }
         /// <summary>已授权团队数（指定团队范围，仅子系统行）.</summary>
         public int? AuthorizedTeamCount { get; set; }
-        /// <summary>委托 SSO 登录回调地址列表（仅子系统行，空列表=未开放登录接入）.</summary>
+        /// <summary>子系统基地址（origin，仅子系统行；存量行回退解析 callback_urls 首项），空串=未开放登录接入.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
-        public List<string>? CallbackUrls { get; set; }
+        public string? BaseUrl { get; set; }
 #nullable restore
 #else
-        public List<string> CallbackUrls { get; set; }
+        public string BaseUrl { get; set; }
 #endif
         /// <summary>事件通道自描述：Hub 路径、REST 补发路径、信封版本与窗口上限.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
@@ -55,6 +55,22 @@ namespace MoAI.Subsystem.Client.ApiSdk.Models
         public bool? Online { get; set; }
         /// <summary>在线实例数（心跳判定窗口内有心跳的实例个数）.</summary>
         public int? OnlineInstances { get; set; }
+        /// <summary>服务间调用范围（mesh token scope 目录）；空数组=全量放行.</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public List<string>? Scopes { get; set; }
+#nullable restore
+#else
+        public List<string> Scopes { get; set; }
+#endif
+        /// <summary>委托 SSO 固定回调地址（基地址+/sso/callback，服务端拼接；仅子系统行，未配置为空串）.</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? SsoCallbackUrl { get; set; }
+#nullable restore
+#else
+        public string SsoCallbackUrl { get; set; }
+#endif
         /// <summary>状态：enabled/disabled.</summary>
         public global::MoAI.Subsystem.Client.ApiSdk.Models.AccessAppStatus? Status { get; set; }
         /// <summary>团队授权范围：allTeams/specifiedTeams（仅子系统行）.</summary>
@@ -79,13 +95,15 @@ namespace MoAI.Subsystem.Client.ApiSdk.Models
             {
                 { "appType", n => { AppType = n.GetEnumValue<global::MoAI.Subsystem.Client.ApiSdk.Models.AccessAppType>(); } },
                 { "authorizedTeamCount", n => { AuthorizedTeamCount = n.GetIntValue(); } },
-                { "callbackUrls", n => { CallbackUrls = n.GetCollectionOfPrimitiveValues<string>()?.AsList(); } },
+                { "baseUrl", n => { BaseUrl = n.GetStringValue(); } },
                 { "events", n => { Events = n.GetObjectValue<global::MoAI.Subsystem.Client.ApiSdk.Models.AccessEventInfo>(global::MoAI.Subsystem.Client.ApiSdk.Models.AccessEventInfo.CreateFromDiscriminatorValue); } },
                 { "id", n => { Id = n.GetGuidValue(); } },
                 { "key", n => { Key = n.GetStringValue(); } },
                 { "name", n => { Name = n.GetStringValue(); } },
                 { "online", n => { Online = n.GetBoolValue(); } },
                 { "onlineInstances", n => { OnlineInstances = n.GetIntValue(); } },
+                { "scopes", n => { Scopes = n.GetCollectionOfPrimitiveValues<string>()?.AsList(); } },
+                { "ssoCallbackUrl", n => { SsoCallbackUrl = n.GetStringValue(); } },
                 { "status", n => { Status = n.GetEnumValue<global::MoAI.Subsystem.Client.ApiSdk.Models.AccessAppStatus>(); } },
                 { "teamScope", n => { TeamScope = n.GetEnumValue<global::MoAI.Subsystem.Client.ApiSdk.Models.SubsystemTeamScope>(); } },
             };
@@ -99,13 +117,15 @@ namespace MoAI.Subsystem.Client.ApiSdk.Models
             _ = writer ?? throw new ArgumentNullException(nameof(writer));
             writer.WriteEnumValue<global::MoAI.Subsystem.Client.ApiSdk.Models.AccessAppType>("appType", AppType);
             writer.WriteIntValue("authorizedTeamCount", AuthorizedTeamCount);
-            writer.WriteCollectionOfPrimitiveValues<string>("callbackUrls", CallbackUrls);
+            writer.WriteStringValue("baseUrl", BaseUrl);
             writer.WriteObjectValue<global::MoAI.Subsystem.Client.ApiSdk.Models.AccessEventInfo>("events", Events);
             writer.WriteGuidValue("id", Id);
             writer.WriteStringValue("key", Key);
             writer.WriteStringValue("name", Name);
             writer.WriteBoolValue("online", Online);
             writer.WriteIntValue("onlineInstances", OnlineInstances);
+            writer.WriteCollectionOfPrimitiveValues<string>("scopes", Scopes);
+            writer.WriteStringValue("ssoCallbackUrl", SsoCallbackUrl);
             writer.WriteEnumValue<global::MoAI.Subsystem.Client.ApiSdk.Models.AccessAppStatus>("status", Status);
             writer.WriteEnumValue<global::MoAI.Subsystem.Client.ApiSdk.Models.SubsystemTeamScope>("teamScope", TeamScope);
         }

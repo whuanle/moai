@@ -4,6 +4,8 @@
 // @ts-ignore
 import { createBusinessValidationResultFromDiscriminatorValue, createEmptyCommandResponseFromDiscriminatorValue, serializeEmptyCommandResponse, serializeUpdateSubsysAppCommand, type BusinessValidationResult, type EmptyCommandResponse, type UpdateSubsysAppCommand } from '../../../models/index.js';
 // @ts-ignore
+import { CapabilityProbeRequestBuilderRequestsMetadata, type CapabilityProbeRequestBuilder } from './capabilityProbe/index.js';
+// @ts-ignore
 import { NotificationChannelsRequestBuilderRequestsMetadata, type NotificationChannelsRequestBuilder } from './notificationChannels/index.js';
 // @ts-ignore
 import { OrgGrantsRequestBuilderRequestsMetadata, type OrgGrantsRequestBuilder } from './orgGrants/index.js';
@@ -20,6 +22,10 @@ import { type BaseRequestBuilder, type KeysToExcludeForNavigationMetadata, type 
  * Builds and executes requests for operations under /api/subsystem/{id}
  */
 export interface SubsystemItemRequestBuilder extends BaseRequestBuilder<SubsystemItemRequestBuilder> {
+    /**
+     * The capabilityProbe property
+     */
+    get capabilityProbe(): CapabilityProbeRequestBuilder;
     /**
      * The notificationChannels property
      */
@@ -85,6 +91,9 @@ export const SubsystemItemRequestBuilderUriTemplate = "{+baseurl}/api/subsystem/
  * Metadata for all the navigation properties in the request builder.
  */
 export const SubsystemItemRequestBuilderNavigationMetadata: Record<Exclude<keyof SubsystemItemRequestBuilder, KeysToExcludeForNavigationMetadata>, NavigationMetadata> = {
+    capabilityProbe: {
+        requestsMetadata: CapabilityProbeRequestBuilderRequestsMetadata,
+    },
     notificationChannels: {
         requestsMetadata: NotificationChannelsRequestBuilderRequestsMetadata,
     },

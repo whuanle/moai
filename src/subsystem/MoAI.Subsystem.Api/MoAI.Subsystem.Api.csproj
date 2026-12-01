@@ -13,6 +13,7 @@
 		<ProjectReference Include="..\..\team\MoAI.Team.Shared\MoAI.Team.Shared.csproj" />
 			<ProjectReference Include="..\..\notification\MoAI.Notification.Shared\MoAI.Notification.Shared.csproj" />
 			<ProjectReference Include="..\MoAI.Subsystem.Shared\MoAI.Subsystem.Shared.csproj" />
+			<ProjectReference Include="..\..\aichannel\MoAI.AIChannel.Shared\MoAI.AIChannel.Shared.csproj" />
 	</ItemGroup>
 
 </Project>

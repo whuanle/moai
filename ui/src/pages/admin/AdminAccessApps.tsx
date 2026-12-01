@@ -10,7 +10,7 @@ import {
   SearchOutlined,
   StopOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, Form, Input, Modal, Popconfirm, Radio, Space, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Form, Input, Modal, Popconfirm, Radio, Select, Space, Tag, Tooltip, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { AuditCell, DataTable, PageToolbar, feedback } from '@/design-system';
@@ -38,6 +38,7 @@ import {
   type OrgGrantScopeType,
   type SubsysAppItem,
   type SubsystemTeamScopeType,
+  probeSubsystemCapability,
 } from '@/api/subsystem';
 
 const { Text, Paragraph } = Typography;
@@ -56,8 +57,26 @@ interface AccessAppFormValues {
   name: string;
   description?: string;
   scope?: GrantScopeValue;
-  callbackUrls?: string[];
+  baseUrl?: string;
+  /** 服务间调用范围（mesh token scope 目录）；空=全量放行（存量兼容） */
+  scopes?: string[];
 }
+
+/** mesh token scope 目录选项（与后端 SubsystemScopes 一致） */
+const SCOPE_OPTIONS: Array<{ value: string; labelKey: string }> = [
+  { value: 'ai:invoke', labelKey: 'adminAccessApps.scopeAiInvoke' },
+  { value: 'sso:delegate', labelKey: 'adminAccessApps.scopeSsoDelegate' },
+  { value: 'models:read', labelKey: 'adminAccessApps.scopeModelsRead' },
+  { value: 'users:read', labelKey: 'adminAccessApps.scopeUsersRead' },
+  { value: 'teams:read', labelKey: 'adminAccessApps.scopeTeamsRead' },
+  { value: 'org:read', labelKey: 'adminAccessApps.scopeOrgRead' },
+  { value: 'messages:send', labelKey: 'adminAccessApps.scopeMessagesSend' },
+  { value: 'notifications:send', labelKey: 'adminAccessApps.scopeNotificationsSend' },
+  { value: 'events:subscribe', labelKey: 'adminAccessApps.scopeEventsSubscribe' },
+  { value: 'capability:invoke', labelKey: 'adminAccessApps.scopeCapabilityInvoke' },
+  { value: 'app-tokens:issue', labelKey: 'adminAccessApps.scopeAppTokensIssue' },
+  { value: 'self:manage', labelKey: 'adminAccessApps.scopeSelfManage' },
+];
 
 /** 表单授权范围初值（全员可用） */
 function defaultScope(): GrantScopeValue {
@@ -88,6 +107,8 @@ export function AccessAppsPanel() {
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
   // 弹窗内头像暂存 ObjectKey：选图即直传存储，保存时随命令登记（取消弹窗即放弃）
   const [avatarKey, setAvatarKey] = useState<string | null>(null);
+  // 能力探针手动刷新中的行（点击「能力」列标签重新探测）
+  const [probingIds, setProbingIds] = useState<string[]>([]);
   const [avatarDirty, setAvatarDirty] = useState(false);
   const [form] = Form.useForm<AccessAppFormValues>();
 
@@ -166,7 +187,7 @@ export function AccessAppsPanel() {
     setAvatarKey(null);
     setAvatarDirty(false);
     form.resetFields();
-    form.setFieldsValue({ appType: 'subsystem', callbackUrls: [], scope: defaultScope() });
+    form.setFieldsValue({ appType: 'subsystem', scope: defaultScope() });
     setModalOpen(true);
   };
 
@@ -181,7 +202,8 @@ export function AccessAppsPanel() {
       name: record.name ?? '',
       description: record.description ?? '',
       scope: { allUsers: record.teamScope !== 'specifiedTeams', teamIds: [], orgGrants: [] },
-      callbackUrls: record.callbackUrls?.length ? record.callbackUrls : [],
+      baseUrl: record.baseUrl ?? '',
+      scopes: record.scopes ?? [],
     });
     setModalOpen(true);
     if (!isSubsystem || !record.id || record.teamScope !== 'specifiedTeams') return;
@@ -211,6 +233,22 @@ export function AccessAppsPanel() {
     }
   };
 
+  /** 显式重探能力开放面（带缓存刷新「能力」列） */
+  const handleProbe = async (record: SubsysAppItem) => {
+    const id = record.id ?? '';
+    if (!id) return;
+    setProbingIds((prev) => [...prev, id]);
+    try {
+      await probeSubsystemCapability(record.id);
+      void load();
+    } catch {
+      // 错误已由全局请求中间件统一提示
+    } finally {
+      const target = record.id ?? '';
+      setProbingIds((prev) => prev.filter((x) => x !== target));
+    }
+  };
+
   const handleSubmit = async () => {
     const values = await form.validateFields();
     const isSubsystem = values.appType !== 'app';
@@ -227,10 +265,12 @@ export function AccessAppsPanel() {
           status: editing.status === 'disabled' ? 'disabled' : 'enabled',
           // 头像仅在弹窗内重新选图时携带（后端 null=不修改）
           avatarPath: avatarDirty && avatarKey ? avatarKey : undefined,
-          // 应用接入行后端忽略子系统专属字段，仅子系统行携带
+          // 应用接入行后端忽略子系统专属字段，仅子系统行携带（后端空串=不修改，表单必填恒非空）
           teamScope: isSubsystem ? teamScope : undefined,
           teamIds: isSubsystem ? teamIds : undefined,
-          callbackUrls: isSubsystem ? values.callbackUrls ?? [] : undefined,
+          baseUrl: isSubsystem ? values.baseUrl?.trim() : undefined,
+          // 显式携带当前勾选（空数组=全量放行），避免清空选择被误当作「不修改」
+          scopes: isSubsystem ? values.scopes ?? [] : undefined,
         });
         if (isSubsystem) {
           await setSubsystemOrgGrants(editing.id, orgGrants);
@@ -250,7 +290,8 @@ export function AccessAppsPanel() {
           avatarPath: avatarKey ?? undefined,
           teamScope,
           teamIds,
-          callbackUrls: values.callbackUrls ?? [],
+          baseUrl: values.baseUrl?.trim() ?? '',
+          scopes: isSubsystem ? values.scopes ?? [] : undefined,
         });
         if (created.id && isSubsystem) {
           await setSubsystemOrgGrants(created.id, orgGrants);
@@ -282,7 +323,8 @@ export function AccessAppsPanel() {
         status: record.status === 'enabled' ? 'disabled' : 'enabled',
         teamScope: isSubsystem ? record.teamScope ?? 'allTeams' : undefined,
         teamIds: isSubsystem ? teamIds : undefined,
-        callbackUrls: isSubsystem ? record.callbackUrls ?? [] : undefined,
+        // 仅切换状态：基地址不携带（后端空=不修改）
+        baseUrl: undefined,
       });
       feedback.success(
         t(
@@ -471,6 +513,55 @@ export function AccessAppsPanel() {
                 ? t('adminAccessApps.onlineWithInstances', { count })
                 : t('adminAccessApps.online')}
             </Tag>
+          );
+        },
+      },
+      {
+        title: t('adminAccessApps.colCapability'),
+        key: 'capability',
+        width: 120,
+        render: (_, record) => {
+          // 能力探针为子系统差异能力（应用接入显示 -；null=未探测，点击标签发起显式探测）
+          if (record.appType === 'app') {
+            return <Text type="secondary">-</Text>;
+          }
+          if (probingIds.includes(record.id ?? '')) {
+            return <Tag color="processing">{t('adminAccessApps.capabilityProbing')}</Tag>;
+          }
+          if (record.capabilityOnline == null) {
+            return (
+              <Tooltip title={t('adminAccessApps.capabilityProbeHint')}>
+                <Tag style={{ cursor: 'pointer' }} onClick={() => void handleProbe(record)}>{t('adminAccessApps.capabilityProbeNow')}</Tag>
+              </Tooltip>
+            );
+          }
+          return (
+            <Tooltip title={t('adminAccessApps.capabilityProbeHint')}>
+              <Tag
+                style={{ cursor: 'pointer' }}
+                color={record.capabilityOnline ? 'success' : 'warning'}
+                onClick={() => void handleProbe(record)}
+              >
+                {record.capabilityOnline ? t('adminAccessApps.capabilityOnline') : t('adminAccessApps.capabilityOffline')}
+              </Tag>
+            </Tooltip>
+          );
+        },
+      },
+      {
+        title: t('adminAccessApps.colScopes'),
+        key: 'scopes',
+        width: 110,
+        render: (_, record) => {
+          const scopes = record.scopes ?? [];
+          const text =
+            scopes.length === 0
+              ? t('adminAccessApps.scopesAll')
+              : t('adminAccessApps.scopesCount', { count: scopes.length });
+          return (
+            <Tooltip title={scopes.length === 0 ? t('adminAccessApps.scopesAllHint') : scopes.join('、')}>
+              <Text>{text}</Text>
+            </Tooltip>
           );
         },
       },
@@ -712,54 +803,35 @@ export function AccessAppsPanel() {
           {isSubsystemForm && (
             <>
               <Form.Item
-                label={t('adminAccessApps.formCallbackUrl')}
-                extra={t('adminAccessApps.formCallbackUrlHint')}
+                name="scopes"
+                label={t('adminAccessApps.formScopes')}
+                extra={t('adminAccessApps.formScopesHint')}
               >
-                <Form.List name="callbackUrls">
-                  {(fields, { add, remove }) => (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
-                      {fields.map((field) => (
-                        <div key={field.key} style={{ display: 'flex', alignItems: 'flex-start', gap: spacing.xs }}>
-                          <Form.Item
-                            name={field.name}
-                            rules={[
-                              { required: true, message: t('adminAccessApps.formCallbackUrlRequired') },
-                              { max: 255, message: t('adminAccessApps.formCallbackUrlMax') },
-                              {
-                                pattern: /^https?:\/\/.+/,
-                                message: t('adminAccessApps.formCallbackUrlPattern'),
-                              },
-                            ]}
-                            style={{ flex: 1, marginBottom: 0 }}
-                          >
-                            <Input
-                              placeholder={t('adminAccessApps.formCallbackUrlPlaceholder')}
-                              maxLength={255}
-                            />
-                          </Form.Item>
-                          <Button
-                            type="text"
-                            size="small"
-                            danger
-                            icon={<DeleteOutlined />}
-                            aria-label={t('adminAccessApps.formCallbackUrlRemove')}
-                            disabled={fields.length <= 1}
-                            onClick={() => remove(field.name)}
-                          />
-                        </div>
-                      ))}
-                      <Button
-                        type="dashed"
-                        size="small"
-                        icon={<PlusOutlined />}
-                        disabled={fields.length >= 10}
-                        onClick={() => add('')}
-                      >
-                        {t('adminAccessApps.formCallbackUrlAdd')}
-                      </Button>
-                    </div>
-                  )}
-                </Form.List>
+                <Select
+                  mode="multiple"
+                  allowClear
+                  placeholder={t('adminAccessApps.formScopesPlaceholder')}
+                  options={SCOPE_OPTIONS.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
+                />
+              </Form.Item>
+              <Form.Item
+                name="baseUrl"
+                label={t('adminAccessApps.formBaseUrl')}
+                rules={[
+                  { required: true, message: t('adminAccessApps.formBaseUrlRequired') },
+                  { max: 255, message: t('adminAccessApps.formBaseUrlMax') },
+                  {
+                    // 前端轻量校验兜底（服务端强校验为准）：http(s) 根地址，不含 @/?# 等套层成分
+                    pattern: /^https?:\/\/[^@?#\s]+$/,
+                    message: t('adminAccessApps.formBaseUrlPattern'),
+                  },
+                ]}
+                extra={t('adminAccessApps.formBaseUrlHint')}
+              >
+                <Input
+                  placeholder={t('adminAccessApps.formBaseUrlPlaceholder')}
+                  maxLength={255}
+                />
               </Form.Item>
               <Form.Item
                 name="scope"

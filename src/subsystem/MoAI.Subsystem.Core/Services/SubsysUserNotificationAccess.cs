@@ -37,7 +37,7 @@ public class SubsysUserNotificationAccess(DatabaseContext databaseContext)
         var app = await databaseContext.AccessApps.AsNoTracking().FirstOrDefaultAsync(
             x => x.Id == appId && x.Level == AccessAppLevel.System && x.Status == AccessAppStatus.Enabled, ct);
         if (app == null || app.AppType != AccessAppType.Subsystem
-            || SubsystemCallbacks.Parse(app.CallbackUrls).Count == 0) return [];
+            || SubsystemBaseUrl.GetEffective(app.BaseUrl, app.CallbackUrls).Length == 0) return [];
         var enabled = await databaseContext.Users.Where(x => userIds.Contains(x.Id) && !x.IsDisable)
             .Select(x => x.Id).ToArrayAsync(ct);
         var teams = databaseContext.TeamUsers.Where(x => enabled.Contains(x.UserId));

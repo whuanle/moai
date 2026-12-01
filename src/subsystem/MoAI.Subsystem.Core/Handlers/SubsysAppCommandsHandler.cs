@@ -62,6 +62,18 @@ public class CreateSubsysAppCommandHandler : IRequestHandler<CreateSubsysAppComm
         var teamIds = await SubsystemTeamsGuard.NormalizeAsync(request.TeamScope, request.TeamIds, _databaseContext, cancellationToken);
         var avatarPath = await SubsysAvatarGuard.NormalizeAsync(request.AvatarPath, _databaseContext, cancellationToken);
 
+        // 基地址规范化落库（非空时校验已保证合法，防御性兜底；空=暂不开放登录接入）
+        string baseUrl = string.Empty;
+        if (isSubsystem && !string.IsNullOrEmpty(request.BaseUrl))
+        {
+            if (!SubsystemBaseUrl.TryNormalize(request.BaseUrl, out var normalizedBaseUrl))
+            {
+                throw new BusinessException("子系统地址须为 http(s) 根地址，不含路径、参数、锚点与账号信息.") { StatusCode = 400 };
+            }
+
+            baseUrl = normalizedBaseUrl;
+        }
+
         // 密钥以 AES 可逆密文落库（v2: 前缀，可随时回显），列表只回显掩码；系统级接入全量访问协作面
         var secret = _secretCipher.NewSecret();
 
@@ -80,8 +92,9 @@ public class CreateSubsysAppCommandHandler : IRequestHandler<CreateSubsysAppComm
             SecretMask = _secretCipher.Mask(secret),
             Status = AccessAppStatus.Enabled,
             TeamScope = isSubsystem ? request.TeamScope : SubsystemTeamScope.AllTeams,
-            CallbackUrls = isSubsystem ? SubsystemCallbacks.Serialize(request.CallbackUrls) : "[]",
+            BaseUrl = baseUrl,
             AvatarPath = avatarPath,
+            Scopes = SubsystemScopeGuard.Normalize(request.Scopes),
         };
         await _databaseContext.AccessApps.AddAsync(entity, cancellationToken);
 
@@ -145,7 +158,7 @@ public class UpdateSubsysAppCommandHandler : IRequestHandler<UpdateSubsysAppComm
         var oldDescription = app.Description;
         var oldStatus = app.Status;
         var oldAvatar = app.AvatarPath;
-        var oldCallbackUrls = app.CallbackUrls;
+        var oldBaseUrl = app.BaseUrl;
         var oldTeamScope = app.TeamScope;
         var teamAuthChanged = false;
         IReadOnlyList<int>? grantedTeamIds = null;
@@ -161,11 +174,28 @@ public class UpdateSubsysAppCommandHandler : IRequestHandler<UpdateSubsysAppComm
             app.AvatarPath = await SubsysAvatarGuard.NormalizeAsync(request.AvatarPath, _databaseContext, cancellationToken);
         }
 
+        // 服务间调用范围：null=保持不变；空数组=全量放行（显式归一）
+        if (request.Scopes != null)
+        {
+            app.Scopes = SubsystemScopeGuard.Normalize(request.Scopes);
+        }
+
         if (app.AppType == AccessAppType.Subsystem)
         {
             var teamIds = await SubsystemTeamsGuard.NormalizeAsync(request.TeamScope, request.TeamIds, _databaseContext, cancellationToken);
             app.TeamScope = request.TeamScope;
-            app.CallbackUrls = SubsystemCallbacks.Serialize(request.CallbackUrls);
+
+            // 基地址空=不修改，非空=覆盖；回调地址由服务端按固定路径拼接
+            if (!string.IsNullOrEmpty(request.BaseUrl))
+            {
+                if (!SubsystemBaseUrl.TryNormalize(request.BaseUrl, out var normalizedBaseUrl))
+                {
+                    throw new BusinessException("子系统地址须为 http(s) 根地址，不含路径、参数、锚点与账号信息.") { StatusCode = 400 };
+                }
+
+                app.BaseUrl = normalizedBaseUrl;
+            }
+
             grantedTeamIds = teamIds;
             grantedTeamScope = request.TeamScope == SubsystemTeamScope.AllTeams ? "allTeams" : "specifiedTeams";
 
@@ -210,9 +240,9 @@ public class UpdateSubsysAppCommandHandler : IRequestHandler<UpdateSubsysAppComm
             fields.Add("avatar");
         }
 
-        if (oldCallbackUrls != app.CallbackUrls)
+        if (oldBaseUrl != app.BaseUrl)
         {
-            fields.Add("callbackUrls");
+            fields.Add("baseUrl");
         }
 
         if (fields.Count > 0)

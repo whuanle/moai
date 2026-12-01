@@ -26,8 +26,6 @@ type SsoState =
 /** 预检原因码 → i18n 文案键（未知原因按不可用处理） */
 function reasonMessageKey(reason?: string | null): string {
   switch (reason) {
-    case 'callback_mismatch':
-      return 'sso.reasonCallbackMismatch'
     case 'no_grants':
       return 'sso.reasonNoGrants'
     case 'not_authorized':
@@ -40,9 +38,9 @@ function reasonMessageKey(reason?: string | null): string {
 
 /**
  * 子系统委托 SSO 跳转页（公开路由）：子系统以 `/sso/authorize?client=<appid>&state=<可选>` 引导用户来此。
- * 先做进入前预检（子系统存在/启用/回调/当前用户授权），不可用时直接停在错误页，不进入登录流程、不回跳子系统；
- * 预检通过后：未登录先去登录页（登录成功回到本页），已登录则签发一次性委托码并回跳注册回调地址
- * （回跳地址取注册值，防开放重定向）。
+ * 先做进入前预检（子系统存在/启用/基地址/当前用户授权），不可用时直接停在错误页，不进入登录流程、不回跳子系统；
+ * 预检通过后：未登录先去登录页（登录成功回到本页），已登录则签发一次性委托码并回跳
+ * 「注册基地址 + 协议固定路径 /sso/callback」（服务端拼接，防开放重定向；跳转 URL 中的 redirect_uri 一律忽略）。
  */
 export function SsoAuthorize() {
   const { t } = useTranslation()
@@ -55,15 +53,13 @@ export function SsoAuthorize() {
 
   const client = searchParams.get('client')?.trim() ?? ''
   const passState = searchParams.get('state') ?? ''
-  // 多回调地址白名单：子系统引导跳转可指定本次回跳入口（须在注册列表内，缺省取第一个）
-  const redirectUri = searchParams.get('redirect_uri')?.trim() ?? ''
 
   const redirect = useCallback(
     async (subsystemKey: string, passthrough: string) => {
       // 1) 进入前预检：不可用/未授权直接停在本页，不进入登录流程、不回跳子系统
       let check
       try {
-        check = await subsystemSsoCheck(subsystemKey, redirectUri || undefined)
+        check = await subsystemSsoCheck(subsystemKey)
       } catch {
         setState({ phase: 'error', message: t('sso.checkFailed') })
         return
@@ -85,7 +81,7 @@ export function SsoAuthorize() {
       // 2) 已登录且获授权：签发委托码并回跳
       setState({ phase: 'redirecting', name: check.name })
       try {
-        const res = await subsystemSsoAuthorizeCode(subsystemKey, passthrough || undefined, redirectUri || undefined)
+        const res = await subsystemSsoAuthorizeCode(subsystemKey, passthrough || undefined)
         if (!res.code || !res.callbackUrl) {
           setState({ phase: 'error', message: t('sso.invalidResponse') })
           return
@@ -97,7 +93,7 @@ export function SsoAuthorize() {
         setState({ phase: 'error', message: t('sso.authorizeFailed') })
       }
     },
-    [accessToken, clearUserInfo, navigate, redirectUri, t],
+    [accessToken, clearUserInfo, navigate, t],
   )
 
   useEffect(() => {

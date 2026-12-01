@@ -3,6 +3,7 @@ using Mediator;
 using MoAI.Database.Enums;
 using MoAI.Infra.Models;
 using MoAI.Subsystem.Commands.Responses;
+using MoAI.Subsystem.Services;
 
 namespace MoAI.Subsystem.Commands;
 
@@ -43,14 +44,21 @@ public class CreateSubsysAppCommand : IRequest<CreateSubsysAppCommandResponse>, 
     public IReadOnlyList<int> TeamIds { get; init; } = [];
 
     /// <summary>
-    /// 委托 SSO 登录回调地址列表（子系统侧完整 URL，最多 10 个，允许测试/生产多入口；仅子系统，空=暂不开放登录接入）.
+    /// 子系统基地址（如 https://bi.example.com，仅子系统使用；应用接入忽略该字段）：
+    /// 委托 SSO 回调固定为 基地址+/sso/callback 由服务端拼接，后续服务能力（MCP）调用同源；
+    /// 空=暂不开放登录接入（UI 表单必填引导，API 允许先建接入后补地址）.
     /// </summary>
-    public IReadOnlyList<string> CallbackUrls { get; init; } = [];
+    public string BaseUrl { get; init; } = string.Empty;
 
     /// <summary>
     /// 接入头像 objectKey（须为已完成上传登记的文件，空/缺省=未设置）.
     /// </summary>
     public string? AvatarPath { get; init; }
+
+    /// <summary>
+    /// 服务间调用范围（mesh token scope 目录，见 SubsystemScopes）；null/空=全量放行（与存量行兼容）.
+    /// </summary>
+    public IReadOnlyCollection<string>? Scopes { get; init; }
 
     /// <inheritdoc/>
     public static void Validate(AbstractValidator<CreateSubsysAppCommand> validate)
@@ -66,10 +74,9 @@ public class CreateSubsysAppCommand : IRequest<CreateSubsysAppCommandResponse>, 
         validate.RuleFor(x => x.Description).MaximumLength(255).WithMessage("描述最长 255 字符.");
         validate.RuleFor(x => x.TeamScope).IsInEnum().WithMessage("团队授权范围不合法.");
         validate.RuleForEach(x => x.TeamIds).GreaterThan(0).WithMessage("团队 id 不合法.");
-        validate.RuleForEach(x => x.CallbackUrls).Must(x => x.Length <= 255).WithMessage("回调地址最长 255 字符.")
-            .Matches("^https?://.+").WithMessage("回调地址须为 http(s) 完整地址.")
-            .When(x => x.CallbackUrls.Count > 0);
-        validate.RuleFor(x => x.CallbackUrls).Must(x => x.Count <= 10).WithMessage("回调地址最多 10 个.");
+        validate.RuleFor(x => x.BaseUrl).MaximumLength(255).WithMessage("子系统地址最长 255 字符.")
+            .Must(x => SubsystemBaseUrl.TryNormalize(x, out _)).WithMessage("子系统地址须为 http(s) 根地址，不含路径、参数、锚点与账号信息.")
+            .When(x => !string.IsNullOrEmpty(x.BaseUrl));
         validate.RuleFor(x => x.AvatarPath).MaximumLength(255).WithMessage("头像路径最长 255 字符.")
             .When(x => !string.IsNullOrEmpty(x.AvatarPath));
     }

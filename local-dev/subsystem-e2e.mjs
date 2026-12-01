@@ -29,8 +29,8 @@ const rsa = (plain) => {
   return crypto.publicEncrypt({ key, padding: crypto.constants.RSA_PKCS1_PADDING }, Buffer.from(plain, 'utf8')).toString('base64')
 }
 
-async function api(method, path, { token, body } = {}) {
-  const headers = {}
+async function api(method, path, { token, headers: extraHeaders, body } = {}) {
+  const headers = { ...(extraHeaders ?? {}) }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers['Authorization'] = `Bearer ${token}`
   const res = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
@@ -229,15 +229,17 @@ async function main() {
   check('SUB-37 未登录请求委托码 401', (await api('POST', '/api/subsystem/sso/code', { body: { subsystemKey: KEY } })).status === 401)
 
   const noCb = await api('POST', '/api/subsystem/sso/code', { token: ownerA.token, body: { subsystemKey: KEY } })
-  check('SUB-38 未配置回调地址时签发委托码 403', noCb.status === 403, `${noCb.status} ${noCb.text.slice(0, 120)}`)
+  check('SUB-38 未配置子系统地址时签发委托码 403', noCb.status === 403, `${noCb.status} ${noCb.text.slice(0, 120)}`)
 
   const accessNoCb = await api('POST', '/api/subsystem/sso/check', { body: { subsystemKey: KEY } })
   check('SUB-104 未开放登录时匿名预检直接判不可用（不 401，无需登录）', accessNoCb.status === 200 && accessNoCb.json?.allowed === false && accessNoCb.json?.reason === 'unavailable', `${accessNoCb.status} ${accessNoCb.text.slice(0, 160)}`)
 
 
-  const CALLBACK = `https://report.local/cb?ts=${TS}`
-  const setCb = await api('PUT', `/api/subsystem/${RECREATED_ID}`, { token: root, body: { name: '复用标识', description: 'e2e 子系统', status: 'enabled', teamScope: 'allTeams', teamIds: [], callbackUrls: [CALLBACK] } })
-  check('SUB-39 root 配置登录回调地址 200', setCb.status === 200, `${setCb.status} ${setCb.text.slice(0, 120)}`)
+  // ---- 基地址模型：子系统只登记基地址，回跳 = 基地址 + /sso/callback（服务端拼接）----
+  const BASE = `https://report.local`
+  const CALLBACK = `${BASE}/sso/callback`
+  const setCb = await api('PUT', `/api/subsystem/${RECREATED_ID}`, { token: root, body: { name: '复用标识', description: 'e2e 子系统', status: 'enabled', teamScope: 'allTeams', teamIds: [], baseUrl: BASE } })
+  check('SUB-39 root 配置子系统地址 200', setCb.status === 200, `${setCb.status} ${setCb.text.slice(0, 120)}`)
 
   const noTeam = await api('POST', '/api/subsystem/sso/code', { token: user.token, body: { subsystemKey: KEY } })
   check('SUB-40 全员范围下无团队用户签发被拒 403', noTeam.status === 403, `${noTeam.status} ${noTeam.text.slice(0, 120)}`)
@@ -245,25 +247,27 @@ async function main() {
   const STATE = `st-${TS}`
   const authorize = await api('POST', '/api/subsystem/sso/code', { token: ownerA.token, body: { subsystemKey: KEY, state: STATE } })
   check(
-    'SUB-41 授权用户签发委托码 200（返回注册回调与名称）',
+    'SUB-41 授权用户签发委托码 200（返回基地址拼接回调与名称）',
     authorize.status === 200 && !!authorize.json?.code && authorize.json?.callbackUrl === CALLBACK && authorize.json?.name === '复用标识',
     `${authorize.status} ${authorize.text.slice(0, 160)}`,
   )
   const CODE = authorize.json?.code
 
-  // ---- 多回调地址：redirect_uri 指定入口（须在注册白名单内，缺省取第一个）----
-  const CALLBACK_TEST = `https://test.report.local/cb?ts=${TS}`
-  const setCb2 = await api('PUT', `/api/subsystem/${RECREATED_ID}`, { token: root, body: { name: '复用标识', description: 'e2e 子系统', status: 'enabled', teamScope: 'allTeams', teamIds: [], callbackUrls: [CALLBACK, CALLBACK_TEST] } })
-  check('SUB-91 配置多回调地址 200', setCb2.status === 200, `${setCb2.status} ${setCb2.text.slice(0, 120)}`)
+  // ---- redirect_uri 全链路废弃 + 基地址防套层 ----
+  const authorizeRedirect = await api('POST', '/api/subsystem/sso/code', { token: ownerA.token, body: { subsystemKey: KEY, redirectUri: `https://evil.local/cb?ts=${TS}` } })
+  check('SUB-91 签发携带 redirect_uri 被忽略（回跳仍为基地址拼接）', authorizeRedirect.status === 200 && authorizeRedirect.json?.callbackUrl === CALLBACK, `${authorizeRedirect.status} ${authorizeRedirect.text.slice(0, 160)}`)
 
-  const authorizeTest = await api('POST', '/api/subsystem/sso/code', { token: ownerA.token, body: { subsystemKey: KEY, redirectUri: CALLBACK_TEST } })
-  check('SUB-92 redirect_uri 指定测试入口回跳该地址', authorizeTest.status === 200 && authorizeTest.json?.callbackUrl === CALLBACK_TEST, `${authorizeTest.status} ${authorizeTest.text.slice(0, 160)}`)
+  const badUrlPath = await api('PUT', `/api/subsystem/${RECREATED_ID}`, { token: root, body: { name: '复用标识', description: 'e2e 子系统', status: 'enabled', teamScope: 'allTeams', teamIds: [], baseUrl: `${BASE}/path?ts=${TS}` } })
+  check('SUB-92 带路径/参数的子系统地址被拒 400', badUrlPath.status === 400, `${badUrlPath.status} ${badUrlPath.text.slice(0, 120)}`)
 
-  const authorizeBad = await api('POST', '/api/subsystem/sso/code', { token: ownerA.token, body: { subsystemKey: KEY, redirectUri: 'https://evil.local/cb' } })
-  check('SUB-93 未注册的 redirect_uri 403', authorizeBad.status === 403, `${authorizeBad.status} ${authorizeBad.text.slice(0, 120)}`)
+  const badUrlUser = await api('PUT', `/api/subsystem/${RECREATED_ID}`, { token: root, body: { name: '复用标识', description: 'e2e 子系统', status: 'enabled', teamScope: 'allTeams', teamIds: [], baseUrl: `https://evil.local@report.local` } })
+  check('SUB-93 含账号信息（@）的子系统地址被拒 400', badUrlUser.status === 400, `${badUrlUser.status} ${badUrlUser.text.slice(0, 120)}`)
 
-  const authorizeFirst = await api('POST', '/api/subsystem/sso/code', { token: ownerA.token, body: { subsystemKey: KEY } })
-  check('SUB-94 缺省回跳注册列表第一个', authorizeFirst.status === 200 && authorizeFirst.json?.callbackUrl === CALLBACK, `${authorizeFirst.status} ${authorizeFirst.text.slice(0, 160)}`)
+  const badUrlFrag = await api('PUT', `/api/subsystem/${RECREATED_ID}`, { token: root, body: { name: '复用标识', description: 'e2e 子系统', status: 'enabled', teamScope: 'allTeams', teamIds: [], baseUrl: `${BASE}#https://evil.local` } })
+  check('SUB-107 带锚点的子系统地址被拒 400', badUrlFrag.status === 400, `${badUrlFrag.status} ${badUrlFrag.text.slice(0, 120)}`)
+
+  const normUrl = await api('PUT', `/api/subsystem/${RECREATED_ID}`, { token: root, body: { name: '复用标识', description: 'e2e 子系统', status: 'enabled', teamScope: 'allTeams', teamIds: [], baseUrl: 'HTTPS://REPORT.LOCAL:443' } })
+  check('SUB-94 基地址规范化（大小写/默认端口归一）成功且回跳拼接地址', normUrl.status === 200 && (await api('POST', '/api/subsystem/sso/code', { token: ownerA.token, body: { subsystemKey: KEY } })).json?.callbackUrl === CALLBACK, `${normUrl.status} ${normUrl.text.slice(0, 120)}`)
 
   // ---- 进入前预检：无需登录即可判断子系统可用性，登录用户直接判定是否获授权 ----
   const accessAnon = await api('POST', '/api/subsystem/sso/check', { body: { subsystemKey: KEY } })
@@ -273,11 +277,8 @@ async function main() {
     `${accessAnon.status} ${accessAnon.text.slice(0, 160)}`,
   )
 
-  const accessAnonTest = await api('POST', '/api/subsystem/sso/check', { body: { subsystemKey: KEY, redirectUri: CALLBACK_TEST } })
-  check('SUB-106 匿名预检支持 redirect_uri 指定入口', accessAnonTest.status === 200 && accessAnonTest.json?.allowed === true && accessAnonTest.json?.requiresLogin === true, `${accessAnonTest.status} ${accessAnonTest.text.slice(0, 160)}`)
-
-  const accessBadRedirect = await api('POST', '/api/subsystem/sso/check', { body: { subsystemKey: KEY, redirectUri: 'https://evil.local/cb' } })
-  check('SUB-107 预检发现回跳地址未注册时直接拒绝', accessBadRedirect.status === 200 && accessBadRedirect.json?.allowed === false && accessBadRedirect.json?.reason === 'callback_mismatch', `${accessBadRedirect.status} ${accessBadRedirect.text.slice(0, 160)}`)
+  const accessAnonTest = await api('POST', '/api/subsystem/sso/check', { body: { subsystemKey: KEY, redirectUri: `https://evil.local/cb?ts=${TS}` } })
+  check('SUB-106 匿名预检携带 redirect_uri 被忽略', accessAnonTest.status === 200 && accessAnonTest.json?.allowed === true && accessAnonTest.json?.requiresLogin === true, `${accessAnonTest.status} ${accessAnonTest.text.slice(0, 160)}`)
 
   const accessOwner = await api('POST', '/api/subsystem/sso/check', { token: ownerA.token, body: { subsystemKey: KEY } })
   check('SUB-108 已授权登录用户预检放行（无需先签发委托码）', accessOwner.status === 200 && accessOwner.json?.allowed === true && accessOwner.json?.requiresLogin === false && accessOwner.json?.reason === 'ok', `${accessOwner.status} ${accessOwner.text.slice(0, 160)}`)
@@ -329,7 +330,7 @@ async function main() {
 
   // 跨子系统兑换：另一个子系统拿不到别人的委托码
   const KEY2 = `other${TS}`
-  const created2 = await api('POST', '/api/subsystem/create', { token: root, body: { appType: 'subsystem', key: KEY2, name: '别的子系统', teamScope: 'allTeams', callbackUrls: ['https://other.local/cb'] } })
+  const created2 = await api('POST', '/api/subsystem/create', { token: root, body: { appType: 'subsystem', key: KEY2, name: '别的子系统', teamScope: 'allTeams', baseUrl: 'https://other.local' } })
   const token2nd = await api('POST', '/api/subsys/token', { body: { appId: KEY2, secret: await revealSecret(root, created2.json?.id) } })
   const authorize2 = await api('POST', '/api/subsystem/sso/code', { token: ownerA.token, body: { subsystemKey: KEY } })
   const crossExchange = await api('POST', '/api/subsys/sso/exchange', { token: token2nd.json?.accessToken, body: { code: authorize2.json?.code } })
@@ -340,12 +341,12 @@ async function main() {
   check('SUB-47 无效 refresh 刷新 401', (await api('POST', '/api/subsys/sso/refresh', { token: R_TOKEN, body: { refreshToken: 'not-a-token' } })).status === 401)
 
   // 指定团队范围：未授权团队用户不能签发委托码
-  await api('PUT', `/api/subsystem/${RECREATED_ID}`, { token: root, body: { name: '复用标识', status: 'enabled', teamScope: 'specifiedTeams', teamIds: [TID_B], callbackUrls: [CALLBACK] } })
+  await api('PUT', `/api/subsystem/${RECREATED_ID}`, { token: root, body: { name: '复用标识', status: 'enabled', teamScope: 'specifiedTeams', teamIds: [TID_B], baseUrl: BASE } })
   const deniedA = await api('POST', '/api/subsystem/sso/code', { token: ownerA.token, body: { subsystemKey: KEY } })
   check('SUB-48 未授权团队用户签发委托码 403', deniedA.status === 403, `${deniedA.status} ${deniedA.text.slice(0, 120)}`)
 
   // 停用后：签发与刷新一并拒绝
-  await api('PUT', `/api/subsystem/${RECREATED_ID}`, { token: root, body: { name: '复用标识', status: 'disabled', teamScope: 'allTeams', teamIds: [], callbackUrls: [CALLBACK] } })
+  await api('PUT', `/api/subsystem/${RECREATED_ID}`, { token: root, body: { name: '复用标识', status: 'disabled', teamScope: 'allTeams', teamIds: [], baseUrl: BASE } })
   check('SUB-49 停用后签发委托码 403', (await api('POST', '/api/subsystem/sso/code', { token: ownerB.token, body: { subsystemKey: KEY } })).status === 403)
   check('SUB-50 停用后用户委托 refresh 403', (await api('POST', '/api/subsys/sso/refresh', { token: R_TOKEN, body: { refreshToken: USER_REFRESH } })).status === 403)
 
@@ -365,7 +366,7 @@ async function main() {
   await api('PUT', `/api/org/user/${memberC.userId}/roles`, { token: root, body: { roleIds: [CID] } })
 
   const orgKey = `orggrant${TS}`
-  const orgSub = await api('POST', '/api/subsystem/create', { token: root, body: { appType: 'subsystem', key: orgKey, name: '组织授权子系统', teamScope: 'specifiedTeams', teamIds: [], callbackUrls: [CALLBACK] } })
+  const orgSub = await api('POST', '/api/subsystem/create', { token: root, body: { appType: 'subsystem', key: orgKey, name: '组织授权子系统', teamScope: 'specifiedTeams', teamIds: [], baseUrl: BASE } })
   const ORG_ID = orgSub.json?.id
   check('SUB-55 指定团队空清单创建 200（仅组织授权待配置）', orgSub.status === 200 && !!ORG_ID, `${orgSub.status} ${orgSub.text.slice(0, 120)}`)
 
@@ -412,7 +413,7 @@ async function main() {
   const upParent = await api('POST', '/api/subsystem/sso/code', { token: memberP.token, body: { subsystemKey: orgKey } })
   check('SUB-65 up：授权角色及以上（父角色成员）放行', upParent.status === 200, `${upParent.status} ${upParent.text.slice(0, 120)}`)
 
-  await api('PUT', `/api/subsystem/${ORG_ID}`, { token: root, body: { name: '组织授权子系统', description: 'e2e 子系统', status: 'enabled', teamScope: 'specifiedTeams', teamIds: [TID_A], callbackUrls: [CALLBACK] } })
+  await api('PUT', `/api/subsystem/${ORG_ID}`, { token: root, body: { name: '组织授权子系统', description: 'e2e 子系统', status: 'enabled', teamScope: 'specifiedTeams', teamIds: [TID_A], baseUrl: BASE } })
   const unionTeam = await api('POST', '/api/subsystem/sso/code', { token: ownerA.token, body: { subsystemKey: orgKey } })
   check('SUB-66 团队∪组织并集：团队授权成员（无组织）放行', unionTeam.status === 200, `${unionTeam.status} ${unionTeam.text.slice(0, 120)}`)
 
@@ -425,7 +426,7 @@ async function main() {
   check('SUB-69 非管理员写组织授权 403', (await api('PUT', `/api/subsystem/${ORG_ID}/org-grants`, { token: user.token, body: { grants: [] } })).status === 403)
 
   // ---- 心跳 v2：按实例记录（多实例存活探针，@SUB-S53+ 新增）----
-  await api('PUT', `/api/subsystem/${RECREATED_ID}`, { token: root, body: { name: '复用标识', description: 'e2e 子系统', status: 'enabled', teamScope: 'allTeams', teamIds: [], callbackUrls: [CALLBACK] } })
+  await api('PUT', `/api/subsystem/${RECREATED_ID}`, { token: root, body: { name: '复用标识', description: 'e2e 子系统', status: 'enabled', teamScope: 'allTeams', teamIds: [], baseUrl: BASE } })
   const hbNoInst = await api('POST', '/api/subsys/heartbeat', { token: R_TOKEN, body: { version: '1.0.0' } })
   check('SUB-70 心跳缺实例标识 400', hbNoInst.status === 400, `${hbNoInst.status} ${hbNoInst.text.slice(0, 120)}`)
 
@@ -472,9 +473,11 @@ async function main() {
 
   const appToken = await api('POST', '/api/subsys/token', { body: { appId: APP_KEY, secret: APP_SECRET } })
   check('SUB-80 应用接入凭 appid+密钥经同一 /api/subsys/token 换取 200', appToken.status === 200 && !!appToken.json?.accessToken, `${appToken.status} ${appToken.text.slice(0, 120)}`)
+  const APP_TOKEN = appToken.json?.accessToken
 
-  const appInfoDirect = await api('GET', '/api/subsys/info', { token: APP_KEY })
-  check('SUB-81 应用接入 appid 直连自省 200', appInfoDirect.status === 200 && appInfoDirect.json?.id === APP_ID && appInfoDirect.json?.appType === 'app', `${appInfoDirect.status} ${appInfoDirect.text.slice(0, 160)}`)
+  const appInfoDirect = await api('GET', '/api/subsys/info', { token: APP_TOKEN })
+  check('SUB-81 应用接入 token 自省 200（裸 appid 直连已下线，见 SUB-81a）', appInfoDirect.status === 200 && appInfoDirect.json?.id === APP_ID && appInfoDirect.json?.appType === 'app', `${appInfoDirect.status} ${appInfoDirect.text.slice(0, 160)}`)
+  check('SUB-81a 应用接入裸 appid 直连已下线（401 raw_key_rejected）', (await api('GET', '/api/subsys/info', { token: APP_KEY })).status === 401)
   check('SUB-82 子系统自填 appid 不能直连 401', (await api('GET', '/api/subsys/info', { token: KEY })).status === 401)
   check('SUB-82a 格式非法的 moai-sa- appid 直连 401（本地格式预检，长度不符）', (await api('GET', '/api/subsys/info', { token: 'moai-sa-forged' })).status === 401)
   check('SUB-82b 格式非法的 moai-sa- appid 直连 401（含非法字符）', (await api('GET', '/api/subsys/info', { token: 'moai-sa-!!!!@@@@$$$$%%%%))))' })).status === 401)
@@ -483,15 +486,15 @@ async function main() {
   const tampered = APP_KEY.slice(0, -1) + (APP_KEY.endsWith('A') ? 'B' : 'A')
   check('SUB-82d 篡改 HMAC 的结构化 appid 直连 401（本地校验不过）', (await api('GET', '/api/subsys/info', { token: tampered })).status === 401)
 
-  const appUsers = await api('GET', '/api/subsys/system/users/list?pageNo=1&pageSize=5', { token: APP_KEY })
+  const appUsers = await api('GET', '/api/subsys/system/users/list?pageNo=1&pageSize=5', { token: APP_TOKEN })
   check('SUB-83 应用接入直连访问系统资源接口 200（全量无范围）', appUsers.status === 200 && Array.isArray(appUsers.json?.items), `${appUsers.status} ${appUsers.text.slice(0, 120)}`)
-  const appOrgWrite = await api('POST', '/api/subsys/system/org/roles', { token: APP_KEY, body: { name: `app写入组织-${TS}` } })
-  const appOrgDel = appOrgWrite.status === 200 ? await api('DELETE', `/api/subsys/system/org/roles/${appOrgWrite.json?.orgRoleId}`, { token: APP_KEY }) : null
+  const appOrgWrite = await api('POST', '/api/subsys/system/org/roles', { token: APP_TOKEN, body: { name: `app写入组织-${TS}` } })
+  const appOrgDel = appOrgWrite.status === 200 ? await api('DELETE', `/api/subsys/system/org/roles/${appOrgWrite.json?.orgRoleId}`, { token: APP_TOKEN }) : null
   check('SUB-84 应用接入写资源面 200（原 scope 分档下线）', appOrgWrite.status === 200 && appOrgDel?.status === 200, `write=${appOrgWrite.status} del=${appOrgDel?.status} ${appOrgWrite.text.slice(0, 100)}`)
 
-  const legacyTok = await api('POST', '/api/subsys/system/token', { token: APP_KEY, body: { appId: APP_KEY, secret: APP_SECRET } })
+  const legacyTok = await api('POST', '/api/subsys/system/token', { token: APP_TOKEN, body: { appId: APP_KEY, secret: APP_SECRET } })
   check('SUB-85 旧 /api/subsys/system/token 端点已下线（404/405）', legacyTok.status === 404 || legacyTok.status === 405, `${legacyTok.status}`)
-  check('SUB-86 旧 /api/subsys/system/info 端点已下线 404', (await api('GET', '/api/subsys/system/info', { token: APP_KEY })).status === 404)
+  check('SUB-86 旧 /api/subsys/system/info 端点已下线 404', (await api('GET', '/api/subsys/system/info', { token: APP_TOKEN })).status === 404)
 
   const appTeams = await api('GET', `/api/subsystem/${APP_ID}/teams`, { token: root })
   const appGrants = await api('GET', `/api/subsystem/${APP_ID}/org-grants`, { token: root })
@@ -501,9 +504,20 @@ async function main() {
   const appSso = await api('POST', '/api/subsystem/sso/code', { token: ownerA.token, body: { subsystemKey: APP_KEY } })
   check('SUB-88 应用接入行签发委托码 404（appType 过滤）', appSso.status === 404, `${appSso.status}`)
 
-  const appHb = await api('POST', '/api/subsys/heartbeat', { token: APP_KEY, body: { instanceId: `appinst-${TS}` } })
-  const appHbInfo = appHb.status === 200 ? await api('GET', '/api/subsys/info', { token: APP_KEY }) : null
+  const appHb = await api('POST', '/api/subsys/heartbeat', { token: APP_TOKEN, body: { instanceId: `appinst-${TS}` } })
+  const appHbInfo = appHb.status === 200 ? await api('GET', '/api/subsys/info', { token: APP_TOKEN }) : null
   check('SUB-89 应用接入同样可心跳并在自省回显在线', appHb.status === 200 && appHbInfo?.json?.online === true && Number(appHbInfo?.json?.onlineInstances) === 1, `hb=${appHb.status} info=${appHbInfo?.status} ${JSON.stringify(appHbInfo?.json ?? {}).slice(0, 120)}`)
+
+  // ---- 系统协作面·AI 模型目录（@SUB-S102..S105）：模型与渠道均启用即返回 ----
+  // 脚本耗时长于机器 token TTL 且密钥已重置（现值为 RECREATED_SECRET），此处现场换取新 token
+  const modelsTok = await api('POST', '/api/subsys/token', { body: { appId: KEY, secret: RECREATED_SECRET } })
+  const sysModels = await api('GET', '/api/subsys/system/models/list', { token: modelsTok.json?.accessToken })
+  const sysModelItems = Array.isArray(sysModels.json?.items) ? sysModels.json.items : null
+  check('SUB-102 系统协作面查询平台可用模型列表 200', sysModels.status === 200 && sysModelItems !== null, `${sysModels.status} ${sysModels.text.slice(0, 120)}`)
+  check('SUB-103 模型项结构完整且能力标记为布尔', sysModelItems !== null && sysModelItems.every((x) => typeof x.aiModelId === 'string' && !!x.name && !!x.modelId && !!x.channelName && !!x.providerKey && !!x.modelKind && typeof x.supportsVision === 'boolean' && typeof x.supportsToolCall === 'boolean' && typeof x.supportsReasoning === 'boolean' && typeof x.isTeamChannel === 'boolean'), JSON.stringify(sysModelItems?.[0] ?? {}).slice(0, 160))
+  const appModels = await api('GET', '/api/subsys/system/models/list', { token: APP_TOKEN })
+  check('SUB-104 应用接入同样可访问模型目录 200', appModels.status === 200, `${appModels.status} ${appModels.text.slice(0, 120)}`)
+  check('SUB-105 未携带凭据访问模型目录 401', (await api('GET', '/api/subsys/system/models/list')).status === 401)
 
   // 清理应用接入
   await api('DELETE', `/api/subsystem/${APP_ID}`, { token: root })
@@ -574,6 +588,37 @@ async function main() {
   check('SUB-95 同 (IP, appid) 连续失败 10 次后触发限流 429', rlStatus === 429, `last=${rlStatus}`)
   const rlOk = await api('POST', '/api/subsys/token', { body: { appId: KEY, secret: RECREATED_SECRET } })
   check('SUB-96 限流按 (IP, appid) 维度隔离：其他 appid 不受影响', rlOk.status === 200, `${rlOk.status} ${rlOk.text.slice(0, 120)}`)
+
+  // ---- 服务间 mesh token：scope 拦截 + 模型网关（@SUB-S110~S122，2026-12-01）----
+  const meshKey = `meshprobe${TS}`
+  const meshCreated = await api('POST', '/api/subsystem/create', { token: root, body: { appType: 'subsystem', key: meshKey, name: 'mesh 探针', teamScope: 'allTeams', teamIds: [], scopes: ['ai:invoke'] } })
+  check('SUB-120a 创建携带 scopes 落库（ai:invoke）', meshCreated.status === 200, `${meshCreated.status} ${meshCreated.text.slice(0, 120)}`)
+  if (meshCreated.status === 200) {
+    const meshSecret = await revealSecret(root, meshCreated.json.id)
+    const meshTok = (await api('POST', '/api/subsys/token', { body: { appId: meshKey, secret: meshSecret } })).json.accessToken
+    check('SUB-120b mesh token 换取 200', !!meshTok, '')
+
+    const denied = await api('GET', '/api/subsys/system/models/list', { token: meshTok })
+    check('SUB-120c scope 拦截（ai:invoke 打 models 目录 403 insufficient_scope）',
+      denied.status === 403 && denied.json?.error?.code === 'insufficient_scope', `${denied.status} ${denied.text.slice(0, 120)}`)
+
+    const noTeam = await api('POST', '/api/subsys/ai/v1/responses', { token: meshTok, body: { model: '00000000-0000-0000-0000-000000000000', input: 'hi' } })
+    check('SUB-121a 网关缺团队头 400 missing_team_id', noTeam.status === 400 && noTeam.json?.error?.code === 'missing_team_id', `${noTeam.status} ${noTeam.text.slice(0, 120)}`)
+
+    const badTeam = await api('POST', '/api/subsys/ai/v1/responses', { token: meshTok, headers: { 'X-Moai-Team-Id': 'abc' }, body: { model: '00000000-0000-0000-0000-000000000000', input: 'hi' } })
+    check('SUB-121b 网关团队头非法 400', badTeam.status === 400, `${badTeam.status} ${badTeam.text.slice(0, 120)}`)
+
+    const noModel = await api('POST', '/api/subsys/ai/v1/responses', { token: meshTok, headers: { 'X-Moai-Team-Id': '1' }, body: { model: '00000000-0000-0000-0000-000000000000', input: 'hi' } })
+    const noModelBody = noModel.text
+    check('SUB-121c 网关模型解析 404 model_not_found', noModel.status === 404 && noModelBody.includes('model_not_found'), `${noModel.status} ${noModelBody.slice(0, 120)}`)
+
+    const pubKey = await api('GET', '/api/subsys/mesh/public-key')
+    check('SUB-114 mesh 公钥分发（keyId/PEM/iss/aud）',
+      pubKey.status === 200 && !!pubKey.json?.keyId && (pubKey.json.publicKeyPem ?? '').includes('BEGIN') && !!pubKey.json?.audience, `${pubKey.status}`)
+
+    await api('DELETE', `/api/subsystem/${meshCreated.json.id}`, { token: root })
+    check('SUB-120d 清理 mesh 探针接入', true)
+  }
 
   console.log(`\n结果: PASS=${PASS} FAIL=${FAIL}`)
   if (FAIL > 0) process.exit(1)

@@ -29,4 +29,9 @@ public enum AiModelUseType
     /// 开放接口直连模型（已下线的团队模型网关，存量数据保留此类型），use_resource_id 记录 access_app.id.
     /// </summary>
     OpenApi = 4,
+
+    /// <summary>
+    /// 子系统模型网关（mesh token 经 /api/subsys/ai/* 调模型），use_resource_id 记录 access_app.id.
+    /// </summary>
+    Subsystem = 5,
 }

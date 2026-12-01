@@ -22,6 +22,7 @@ EOF
 脚本内容：access_app 补 `app_type/team_scope/callback_url` 列、name 加宽 50；subsystem 表行迁入（id 原样迁移，团队/组织授权引用不断）；系统级 scopes 归 0（资源范围分档下线）；删 subsystem 表。
 
 - **2026-10-29 之前的库**：先执行 [asserts/access_app_unify.sql](../../asserts/access_app_unify.sql)（system_access_app 迁入 access_app），再执行上面的合并脚本。
+- **2026-11-30 起的库**：另需执行 [asserts/access_app_base_url.sql](../../asserts/access_app_base_url.sql)（基地址改造：补 `base_url` 列 + 存量子系统行从 callback_urls 首项提取 origin 回填，幂等）。未执行时登录仍可用（运行时回退解析 callback_urls 首项），但编辑弹窗子系统地址显示为空、需重新填写保存。
 - 不执行的典型症状：管理面 500 `42P01: relation "subsystem" does not exist`（旧实体已删，实为启动 EnsureCreated 新建 access_app 后旧表残留无碍，但存量子系统数据未迁移）。
 - 本轮为手工同步实体/EF 配置（避免 PostgresScaffold 全量覆盖在途改动）；后续在该表加列请沿用 asserts 幂等 SQL + 手工同步模式。
 
@@ -33,10 +34,11 @@ EOF
 4. **自省**：`GET /api/subsys/info` 校验 token 与自身概况（appid/类型/状态/团队范围/在线实例数）。
 5. **授权语义（SSO 门禁）**：子系统默认全员可用；root 可切「指定团队」并维护团队/组织（角色+方向）授权——任一维度命中即可使用。
 6. **委托 SSO 登录（用户登录子系统）**：
-   - root 在编辑弹窗维护「登录回调地址列表」（可多个入口：测试/生产等，最多 10 个），未配置=不开放；
-   - 子系统引导用户跳 `https://<moai>/sso/authorize?client=<appid>&redirect_uri=<可选，指定本次入口须在注册列表内>&state=<可选透传>`；缺省回跳注册列表第一个；
-   - 跳转页会先调用 `POST /api/subsystem/sso/check`（匿名可调用）做**进入前预检**：子系统不可用、回调未注册或当前用户未获授权时直接停在 MoAI 错误页，**不进入登录流程、不回跳子系统**；
-   - MoAI 侧自动完成登录→签发 60s 一次性委托码→回跳 `回调地址?code=...&state=...`；
+   - root 在编辑弹窗填写「子系统地址」（基地址，http(s) 根地址，如 `https://report.example.com`），未配置=不开放登录；
+   - **回调地址不用（也不可）填写**：`/sso/callback` 是 MoAI 协议固定路径，MoAI 恒回跳「子系统地址 + /sso/callback」，子系统必须在该路径承接回调（子系统为 MoAI 系列成品的强制协议）；该基地址后续也用于 MoAI 调用子系统服务能力（MCP）。测试/生产多环境请分别创建接入（一条接入一个基地址）；
+   - 子系统引导用户跳 `https://<moai>/sso/authorize?client=<appid>&state=<可选透传>`（`redirect_uri` 参数已废弃，出现即被忽略）；
+   - 跳转页会先调用 `POST /api/subsystem/sso/check`（匿名可调用）做**进入前预检**：子系统不可用或当前用户未获授权时直接停在 MoAI 错误页，**不进入登录流程、不回跳子系统**；
+   - MoAI 侧自动完成登录→签发 60s 一次性委托码→回跳 `子系统地址/sso/callback?code=...&state=...`；
    - 子系统后端（持机器 token）`POST /api/subsys/sso/exchange {code}` 兑换用户 access（2h）/refresh（7d）与用户资料；
    - 会话续期 `POST /api/subsys/sso/refresh {refreshToken}`；refresh 失效时重新引导用户走一遍 SSO 跳转。
 7. **故障语义**：密钥错误 401；接入被停用 403（换 token/机器调用/心跳/委托登录与刷新一并拒绝）；被删除 401。遇到 403 先让 root 检查状态，再重置密钥。
@@ -56,8 +58,9 @@ EOF
 | 列表在线长期离线 | 心跳间隔 >60s 或未启动 | 检查心跳循环与网络；多实例时逐实例确认心跳 |
 | 团队看不到子系统 | 未授权或子系统停用 | root 调整团队/组织授权或启用 |
 | 委托码兑换 401 | 码过期（60s）/已使用/兑换方非签发对象 | 重新引导用户走 SSO 跳转获取新码 |
-| 委托码签发 403/404 | 停用/未配置回调/用户未获授权；应用接入行不参与 SSO（404） | root 启用、配置回调或调整授权；确认对象是子系统行 |
-| 用户在跳转页被拦截（预检不可用/未授权） | 预检 `reason`：unavailable=不存在/停用/未开放登录；callback_mismatch=回调未注册；no_grants=指定团队但无任何授权；not_authorized=用户团队与组织均未获授权 | root 核对状态/回调/授权清单；预检不通过时不会跳登录或回跳子系统 |
+| 委托码签发 403/404 | 停用/未配置子系统地址/用户未获授权；应用接入行不参与 SSO（404） | root 启用、填写子系统地址或调整授权；确认对象是子系统行 |
+| 用户在跳转页被拦截（预检不可用/未授权） | 预检 `reason`：unavailable=不存在/停用/未配置基地址（未开放登录）；no_grants=指定团队但无任何授权；not_authorized=用户团队与组织均未获授权 | root 核对状态/子系统地址/授权清单；预检不通过时不会跳登录或回跳子系统 |
+| 子系统保存地址报「须为 http(s) 根地址」 | 地址带了路径、查询参数、锚点或账号信息（防套层校验） | 只填 `https://<host>[:port]` 根地址；回调路径由 MoAI 固定拼接 |
 | 刷新 401/403 | refresh 过期、接入停用或用户被禁用 | 重新 SSO；仍失败查 root 列表与用户状态 |
 | 查看密钥 400 | 存量 PBKDF2 哈希行不可回显 | 重置密钥（重置后转为可查看格式） |
 | 换取 token 429 | 换取失败触发限流：(IP, appid) 10 次/60s 或 IP 50 次/60s | 停止重试，60s 窗口自愈；核对 appid/密钥后再试 |
@@ -78,7 +81,7 @@ dotnet test tests/MoAI.Subsystem.Client.Tests                    # 期望 34/34�
 cd ui && npm run typecheck && npx vitest run src/pages/admin/__tests__/AdminAccessApps.test.tsx src/pages/admin/__tests__/AdminIntegrations.test.tsx src/pages/teams/apps/__tests__/TeamAccessApps.test.tsx src/pages/sso/__tests__/SsoAuthorize.test.tsx  # 期望 19/19
 ```
 
-浏览器走查（root 账号）：侧边栏「应用接入」→ 单列表（类型列区分子系统/应用接入）→ 新建子系统（自填 appid/回调/授权）与应用接入（即开即用）→ 一次性凭证弹窗 → 编辑回显 → 启停/重置/删除二次确认（对应 @SUB-S2、@SUB-S53~S55）。
+浏览器走查（root 账号）：侧边栏「应用接入」→ 单列表（类型列区分子系统/应用接入）→ 新建子系统（自填 appid/子系统地址/授权）与应用接入（即开即用）→ 一次性凭证弹窗 → 编辑回显 → 启停/重置/删除二次确认（对应 @SUB-S2、@SUB-S53~S55）。
 
 ## 5. 应用接入对接指引（系统级 appid+密钥，ERP/OA 等外部系统）
 

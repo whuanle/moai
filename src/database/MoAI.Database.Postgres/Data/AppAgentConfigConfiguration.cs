@@ -130,6 +130,10 @@ internal partial class AppAgentConfigConfiguration : IEntityTypeConfiguration<Ap
             .HasDefaultValueSql("''::text")
             .HasComment("团队智能体内嵌定义 JSON（SnapshotTeamAgent 数组），发布应用时随快照写入，草稿行恒为''；已发布会话运行时按此解析智能体定义")
             .HasColumnName("team_agent_defs");
+        entity.Property(e => e.SubsystemTools)
+            .HasDefaultValueSql("'[]'::text")
+            .HasComment("绑定的子系统能力工具列表，JSON 数组文本，元素为对象 {subsystemId, capabilityId, tool}（subsystemId=access_app.id，capability/tool 须在该子系统开放面能力清单内），空为'[]'")
+            .HasColumnName("subsystem_tools");
 
         OnConfigurePartial(entity);
     }

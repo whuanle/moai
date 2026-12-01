@@ -66,6 +66,7 @@ public class QueryAppAgentConfigCommandHandler : IRequestHandler<QueryAppAgentCo
             WikiIds = AppAgentConfigJson.ParseLongList(config?.WikiIds),
             GraphIds = AppAgentConfigJson.ParseLongList(config?.GraphIds),
             Plugins = AppAgentConfigJson.ParseGuidList(config?.Plugins),
+            SubsystemTools = AppAgentConfigJson.ParseSubsystemTools(config?.SubsystemTools),
             WorkflowApps = AppAgentConfigJson.ParseGuidList(config?.WorkflowApps),
             AgentApps = AppAgentConfigJson.ParseGuidList(config?.AgentApps),
             Skills = AppAgentConfigJson.ParseGuidList(config?.Skills),

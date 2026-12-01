@@ -1,10 +1,10 @@
 // 系统级接入 Demo 数据种子 + 功能验证（可重复执行：先清理全部系统级接入，再创建演示数据）
 // Demo 内容：
-//   子系统   智能报表（report-demo，双回调地址+全员可用+组织授权 down）
+//   子系统   智能报表（report-demo，基地址+全员可用+组织授权 down）
 //   子系统   OA 协同（oa-demo，指定团队=演示研发团队）
 //   应用接入 ERP 组织同步 / HR 用户推送（自动生成结构化 appid）
 // 验证段：结构化 appid 直连自省 / 统一 token 换取 / 心跳在线（实例数）/ 密钥信封回显 /
-//         多回调 redirect_uri 指定入口 / 限流 429。
+//         redirect_uri 废弃（回跳恒为基地址+/sso/callback） / 限流 429。
 // 用法：node local-dev/subsys-demo-seed.mjs [baseUrl]（默认 http://127.0.0.1:5000）
 import crypto from 'node:crypto'
 
@@ -79,20 +79,19 @@ console.log(`清理系统级接入 ${removed} 条`)
 const teamRd = await api('POST', '/api/team', { token: root, body: { name: `演示研发团队-${TS}`, description: 'demo seed' } })
 const TID_RD = Number(teamRd.json?.value)
 
-// ---- 1. 子系统：智能报表（双回调 + 全员 + 组织授权 down）----
-const reportCbProd = 'https://report.demo.local/sso/callback'
-const reportCbTest = 'https://test.report.demo.local/sso/callback'
-const report = await api('POST', '/api/subsystem/create', { token: root, body: { appType: 'subsystem', key: 'report-demo', name: '智能报表（演示）', description: '双回调地址 + 全员可用 + 组织授权', teamScope: 'allTeams', callbackUrls: [reportCbProd, reportCbTest] } })
+// ---- 1. 子系统：智能报表（基地址 + 全员 + 组织授权 down）----
+const reportBase = 'https://report.demo.local'
+const report = await api('POST', '/api/subsystem/create', { token: root, body: { appType: 'subsystem', key: 'report-demo', name: '智能报表（演示）', description: '基地址 + 全员可用 + 组织授权', teamScope: 'allTeams', baseUrl: reportBase } })
 const REPORT_ID = report.json?.id
 const REPORT_SECRET = await revealSecret(root, REPORT_ID)
-check('demo-1 创建子系统 report-demo（双回调）', report.status === 200 && report.json?.key === 'report-demo' && report.json?.appType === 'subsystem' && Array.isArray(report.json?.callbackUrls) === false && report.json?.secretMask?.includes('****'), report.text.slice(0, 160))
+check('demo-1 创建子系统 report-demo（基地址）', report.status === 200 && report.json?.key === 'report-demo' && report.json?.appType === 'subsystem' && report.json?.secretMask?.includes('****'), report.text.slice(0, 160))
 
 const role = await api('POST', '/api/org/role/create', { token: root, body: { name: `演示组织-${TS}`, parentId: null } })
 const ROLE_ID = Number(role.json?.orgRoleId)
 await api('PUT', `/api/subsystem/${REPORT_ID}/org-grants`, { token: root, body: { grants: [{ orgRoleId: ROLE_ID, scope: 'down' }] } })
 
 // ---- 2. 子系统：OA 协同（指定团队）----
-const oa = await api('POST', '/api/subsystem/create', { token: root, body: { appType: 'subsystem', key: 'oa-demo', name: 'OA 协同（演示）', description: '指定团队授权', teamScope: 'specifiedTeams', teamIds: [TID_RD], callbackUrls: ['https://oa.demo.local/sso/callback'] } })
+const oa = await api('POST', '/api/subsystem/create', { token: root, body: { appType: 'subsystem', key: 'oa-demo', name: 'OA 协同（演示）', description: '指定团队授权', teamScope: 'specifiedTeams', teamIds: [TID_RD], baseUrl: 'https://oa.demo.local' } })
 check('demo-2 创建子系统 oa-demo（指定团队）', oa.status === 200 && oa.json?.key === 'oa-demo', oa.text.slice(0, 120))
 const OA_SECRET = await revealSecret(root, oa.json?.id)
 
@@ -119,10 +118,10 @@ check('verify-3 心跳后列表/自省在线（1 实例）', hb.status === 200 &
 
 const list = await api('GET', '/api/subsystem/list', { token: root })
 const reportItem = (list.json?.items ?? []).find((x) => x.key === 'report-demo')
-check('verify-4 列表回显双回调与组织授权', !!reportItem && (reportItem.callbackUrls ?? []).length === 2 && (reportItem.authorizedOrgs ?? []).length === 1, JSON.stringify(reportItem ?? null).slice(0, 220))
+check('verify-4 列表回显基地址/固定回调与组织授权', !!reportItem && reportItem.baseUrl === reportBase && reportItem.ssoCallbackUrl === `${reportBase}/sso/callback` && (reportItem.authorizedOrgs ?? []).length === 1, JSON.stringify(reportItem ?? null).slice(0, 220))
 
-const ssoTest = await api('POST', '/api/subsystem/sso/code', { token: root, body: { subsystemKey: 'report-demo', redirectUri: reportCbTest } })
-check('verify-5 redirect_uri 指定测试入口回跳', ssoTest.status === 200 && ssoTest.json?.callbackUrl === reportCbTest, `${ssoTest.status} ${ssoTest.text.slice(0, 160)}`)
+const ssoTest = await api('POST', '/api/subsystem/sso/code', { token: root, body: { subsystemKey: 'report-demo', redirectUri: 'https://evil.demo.local/cb' } })
+check('verify-5 redirect_uri 被忽略且回跳基地址拼接地址', ssoTest.status === 200 && ssoTest.json?.callbackUrl === `${reportBase}/sso/callback`, `${ssoTest.status} ${ssoTest.text.slice(0, 160)}`)
 
 let rlStatus = 0
 for (let i = 0; i < 12; i++) {
@@ -139,7 +138,7 @@ for (const item of finalList.json?.items ?? []) {
   const type = item.appType === 'app' ? '应用接入' : '子系统'
   const appid = item.appType === 'app' ? item.keyPrefix : item.key
   const online = item.appType === 'app' ? '-' : item.online ? `在线（${item.onlineInstances} 实例）` : '离线'
-  console.log(`  [${type}] ${item.name} | appid=${appid} | 密钥掩码=${item.secretMask || '-'} | 回调=${(item.callbackUrls ?? []).length} 个 | 在线=${online} | 状态=${item.status}`)
+  console.log(`  [${type}] ${item.name} | appid=${appid} | 密钥掩码=${item.secretMask || '-'} | 地址=${item.baseUrl || '-'} | 在线=${online} | 状态=${item.status}`)
 }
 console.log(`\n组织角色「演示组织-${TS}」已 down 授权给智能报表；演示研发团队-${TS} 已授权给 OA 协同`)
 console.log(`结果: PASS=${PASS} FAIL=${FAIL}`)

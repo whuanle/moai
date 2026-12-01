@@ -107,10 +107,16 @@ public partial class AccessAppEntity : IFullAudited
     public string Key { get; set; } = default!;
 
     /// <summary>
-    /// 委托 SSO 登录回调地址列表（JSON 字符串数组，仅子系统行使用），空数组=未开放登录接入；
-    /// 子系统引导跳转可经 redirect_uri 指定本次入口（须在列表内，缺省取第一个）.
+    /// [已废弃] 委托 SSO 登录回调地址列表（JSON 字符串数组，历史多入口模型），空数组=未开放登录接入；
+    /// 子系统行不再写入，仅作为存量基地址迁移/兜底数据源（首项 origin）.
     /// </summary>
     public string CallbackUrls { get; set; } = "[]";
+
+    /// <summary>
+    /// 子系统基地址（origin，仅子系统行使用）：委托 SSO 回调固定为 基地址+/sso/callback 由服务端拼接，
+    /// 子系统服务能力（MCP）调用同源；空串=未配置（存量行可回退解析 callback_urls 首项）.
+    /// </summary>
+    public string BaseUrl { get; set; } = string.Empty;
 
     /// <summary>
     /// 最近使用时间（通过模型网关调用时刷新）.
@@ -121,4 +127,13 @@ public partial class AccessAppEntity : IFullAudited
     /// 接入头像 objectKey，空串=未设置（前端拼装 /static 地址展示）.
     /// </summary>
     public string AvatarPath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 服务间调用范围（JSON 字符串数组，mesh token scope 目录，见 SubsystemScopes）：
+    /// 授予该接入的 API 范围清单，随机器 token 的 scopes claim 下发，各服务面按需拦截；
+    /// 空数组=未配置=全量放行（存量行兼容）.
+    /// 注意：整型 scopes 位标记列（2026-11-04 团队级去范围化时已 DROP，见 asserts/team-resource-key.sql）不复用，
+    /// 本列为服务间 mesh token 新增.
+    /// </summary>
+    public string Scopes { get; set; } = "[]";
 }

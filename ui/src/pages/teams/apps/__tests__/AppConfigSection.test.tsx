@@ -607,6 +607,8 @@ describe('AppConfigSection（应用配置分区）', () => {
         plugins: ['p1'],
         workflowApps: [],
         agentApps: [],
+        // 子系统能力绑定（rounds 367）：无可用子系统时保存携带空列表
+        subsystemTools: [],
         skills: [],
         prompts: [],
         openingStatement: '',

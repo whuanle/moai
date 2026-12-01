@@ -53,7 +53,7 @@ describe('SsoAuthorize（子系统委托 SSO 跳转页）', () => {
     vi.mocked(subsystemSsoCheck).mockResolvedValue({ allowed: true, requiresLogin: true, name: '智能报表' })
     renderAt('/sso/authorize?client=report&state=st1')
     expect(await screen.findByTestId('login-page')).toBeTruthy()
-    expect(subsystemSsoCheck).toHaveBeenCalledWith('report', undefined)
+    expect(subsystemSsoCheck).toHaveBeenCalledWith('report')
     expect(subsystemSsoAuthorizeCode).not.toHaveBeenCalled()
   })
 
@@ -76,11 +76,19 @@ describe('SsoAuthorize（子系统委托 SSO 跳转页）', () => {
     expect(subsystemSsoAuthorizeCode).not.toHaveBeenCalled()
   })
 
-  it('回调地址未注册时提示具体原因', async () => {
-    vi.mocked(subsystemSsoCheck).mockResolvedValue({ allowed: false, reason: 'callback_mismatch' })
+  it('跳转 URL 携带 redirect_uri 时被忽略，回跳仍取服务端拼接地址', async () => {
+    useAppStore.setState(signedIn)
+    vi.mocked(subsystemSsoCheck).mockResolvedValue({ allowed: true, requiresLogin: false, name: '智能报表' })
+    vi.mocked(subsystemSsoAuthorizeCode).mockResolvedValue({
+      code: 'abc123',
+      callbackUrl: 'https://report.local/sso/callback',
+      name: '智能报表',
+    })
     renderAt('/sso/authorize?client=report&redirect_uri=https%3A%2F%2Fevil.local%2Fcb')
 
-    expect(await screen.findByText('回跳地址未在子系统注册列表内，无法完成登录。')).toBeTruthy()
+    await waitFor(() => expect(subsystemSsoAuthorizeCode).toHaveBeenCalledWith('report', undefined))
+    expect(await screen.findByText('授权成功，正在跳转到 智能报表…')).toBeTruthy()
+    expect(vi.mocked(subsystemSsoCheck)).toHaveBeenCalledWith('report')
   })
 
   it('本地残留过期 token 被预检判定未登录时清理登录态并跳登录', async () => {
@@ -102,7 +110,7 @@ describe('SsoAuthorize（子系统委托 SSO 跳转页）', () => {
     })
     renderAt('/sso/authorize?client=report&state=st1')
 
-    await waitFor(() => expect(subsystemSsoAuthorizeCode).toHaveBeenCalledWith('report', 'st1', undefined))
+    await waitFor(() => expect(subsystemSsoAuthorizeCode).toHaveBeenCalledWith('report', 'st1'))
     expect(await screen.findByText('授权成功，正在跳转到 智能报表…')).toBeTruthy()
   })
 

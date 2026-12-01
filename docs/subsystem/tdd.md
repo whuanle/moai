@@ -14,26 +14,30 @@
 | @SUB-S14 ~ @SUB-S18 | 同上（SUB-16 ~ SUB-22：停用即时生效/清除在线/重置密钥/新旧密钥换取） | PASS 101/101（2026-11-01） |
 | @SUB-S19 ~ @SUB-S23 | 同上（SUB-24 ~ SUB-31：团队授权全员/指定/回显/不存在 400/非成员 404） | PASS 101/101（2026-11-01） |
 | @SUB-S24 ~ @SUB-S26 | 同上（SUB-33 ~ SUB-35：删除/密钥失效/appid 释放复用） | PASS 101/101（2026-11-01） |
-| @SUB-S27 ~ @SUB-S31 | [AdminAccessApps.test.tsx](../../ui/src/pages/admin/__tests__/AdminAccessApps.test.tsx)（合并列表/创建流/编辑覆盖/停用/重置/删除） | PASS 7/7（2026-11-01） |
-| @SUB-S32 ~ @SUB-S42 | [local-dev/subsystem-e2e.mjs](../../local-dev/subsystem-e2e.mjs)（SUB-36 ~ SUB-50：委托 SSO 全链路） | PASS 101/101（2026-11-01） |
+| @SUB-S27 ~ @SUB-S31 | [AdminAccessApps.test.tsx](../../ui/src/pages/admin/__tests__/AdminAccessApps.test.tsx)（合并列表/创建流含子系统地址必填/编辑覆盖/停用/重置/删除） | PASS 7/7（2026-11-30） |
+| @SUB-S32 ~ @SUB-S42 | [local-dev/subsystem-e2e.mjs](../../local-dev/subsystem-e2e.mjs)（SUB-36 ~ SUB-50：委托 SSO 全链路；2026-11-30 起回跳地址为「基地址+/sso/callback」拼接） | PASS 122/122（2026-11-30，基地址改造后全量回归） |
 | @SUB-S45 | 同上（SUB-51 ~ SUB-53：refresh 轮换） | PASS 101/101（2026-11-01） |
 | @SUB-S46 ~ @SUB-S52 | 同上（SUB-54 ~ SUB-69：组织授权全链路） | PASS 101/101（2026-11-01） |
-| @SUB-S43、@SUB-S44 | [SsoAuthorize.test.tsx](../../ui/src/pages/sso/__tests__/SsoAuthorize.test.tsx) | PASS 6/6（2026-10-28） |
+| @SUB-S43、@SUB-S44 | [SsoAuthorize.test.tsx](../../ui/src/pages/sso/__tests__/SsoAuthorize.test.tsx) | PASS 11/11（2026-11-30） |
 | @SUB-S61、@SUB-S62 | 同上（SUB-70 ~ SUB-75：缺实例标识 400/单实例 1/双实例 2/自省实例数） | PASS 101/101（2026-11-01） |
-| @SUB-S53 ~ @SUB-S60、@SUB-S63 ~ @SUB-S66 | 同上（SUB-76 ~ SUB-94：多地址 redirect_uri 指定入口/未注册 403/缺省取第一个为 SUB-91~94；appid 结构化自校验 SUB-82a~d：格式不符/非法字符/差一位/篡改 HMAC 均 401 不打库；公网限流 SUB-95/96：同 (IP, appid) 失败 10 次 429 + 维度隔离：应用接入自动 appid/保留前缀 400/同表回显不漏原文/类型过滤/统一 token/直连轨界限/资源面全量/旧端点下线/专属端点 404/SSO 过滤 404/应用接入心跳/删除失效） | PASS 101/101（2026-11-01） |
+| @SUB-S53 ~ @SUB-S60、@SUB-S100 ~ @SUB-S101 | 同上（SUB-76 ~ SUB-94：@SUB-S100/SUB-S101 为 SUB-91~94——签发携带 redirect_uri 被忽略回跳仍拼接/带路径参数地址 400/含账号信息地址 400/带锚点地址 400/大小写与默认端口规范化；appid 结构化自校验 SUB-82a~d：格式不符/非法字符/差一位/篡改 HMAC 均 401 不打库；公网限流 SUB-95/96：同 (IP, appid) 失败 10 次 429 + 维度隔离：应用接入自动 appid/保留前缀 400/同表回显不漏原文/类型过滤/统一 token/直连轨界限/资源面全量/旧端点下线/专属端点 404/SSO 过滤 404/应用接入心跳/删除失效。@SUB-S64~S66 已废弃（redirect_uri 白名单模型移除，编号不复用）） | PASS 122/122（2026-11-30） |
 | @SUB-S63（单测侧） | RevealSubsysAppSecretCommandHandlerTests（v2 信封可解密/存量 400/信封长度 400/404） | PASS 45/45（2026-11-01） |
 | @SUB-S67 ~ @SUB-S70（单测侧） | CreateSubsysAppCommandHandlerTests（已登记 objectKey 落库/未登记与未完成上传 404/缺省空串/255 上限校验）+ SubsysAppCommandsHandlerTests（更新 null=不修改/伪造 404/已登记替换） | PASS 53/53（2026-11-04） |
 | @SUB-S53 ~ @SUB-S55（UI 侧） | [AdminIntegrations.test.tsx](../../ui/src/pages/admin/__tests__/AdminIntegrations.test.tsx)（单列表无 Tab/类型列/实例数展示/非 root 重定向） | PASS 3/3（2026-11-01） |
 | @SUB-S67 ~ @SUB-S70 | [local-dev/subsystem-e2e.mjs](../../local-dev/subsystem-e2e.mjs)（SUB-97 ~ SUB-103：创建携带头像落库回显/创建与更新携带未登记 objectKey 404/替换头像回显新 key/更新不携带字段头像不变/缺省空串与应用接入同构回显；走 pre_upload_image→PUT→complate_url 真实存储链路，存储不可用时整段跳过） | PASS 109/109（2026-11-04） |
-| @SUB-S71、@SUB-S73 | [local-dev/subsystem-e2e.mjs](../../local-dev/subsystem-e2e.mjs)（SUB-104 ~ SUB-110：未开放登录/不存在统一 unavailable 不 401、匿名可用 login_required、redirect_uri 指定入口、未注册 callback_mismatch、授权用户 ok、未授权 not_authorized） | PASS 117/117（2026-11-15） |
-| @SUB-S72 | 同上（SUB-111：指定团队且团队/组织授权均为空直接 no_grants） | PASS 117/117（2026-11-15） |
-| @SUB-S74 | [SsoAuthorize.test.tsx](../../ui/src/pages/sso/__tests__/SsoAuthorize.test.tsx)（11 例：预检不可用/未授权停在本页不跳登录不回跳、需登录先登录并清理过期登录态、放行后才签发委托码、预检/签发失败提示） | PASS 11/11（2026-11-15） |
+| @SUB-S71、@SUB-S73 | [local-dev/subsystem-e2e.mjs](../../local-dev/subsystem-e2e.mjs)（SUB-104 ~ SUB-110：未开放登录/不存在统一 unavailable 不 401、匿名可用 login_required、预检携带 redirect_uri 被忽略（2026-11-30 起 callback_mismatch 环节移除）、授权用户 ok、未授权 not_authorized） | PASS 122/122（2026-11-30） |
+| @SUB-S72 | 同上（SUB-111：指定团队且团队/组织授权均为空直接 no_grants） | PASS 122/122（2026-11-30） |
+| @SUB-S74 | [SsoAuthorize.test.tsx](../../ui/src/pages/sso/__tests__/SsoAuthorize.test.tsx)（11 例：预检不可用/未授权停在本页不跳登录不回跳、需登录先登录并清理过期登录态、放行后才签发委托码、redirect_uri 参数被忽略、预检/签发失败提示） | PASS 11/11（2026-11-30） |
 | @SUB-S90 | [OAuthLogin.test.tsx](../../ui/src/pages/auth/__tests__/OAuthLogin.test.tsx)（5 例：无暂存回应用广场/消费暂存回 SSO 跳转页且读取即清除/不安全目标兜底应用广场/未绑定一键注册成功同口径消费/登录失败不清暂存）+ [oauth.test.ts](../../ui/src/utils/__tests__/oauth.test.ts)（暂存工具 9 例：安全校验/暂存消费/清除/state 编解码回归） | PASS 14/14（2026-11-23） |
 | @SUB-S75 | MoAI.Subsystem.Tests（CreateSubsysAppCommandHandlerTests 指定团队范围落库断言；SubsystemSsoHandlerTests 预检 10 例） | PASS 63/63（2026-11-15） |
 | @SUB-S82 | MoAI.Subsystem.Tests（QueryMySubsystemsCommandHandlerTests 5 例：停用/未配置回调/应用接入行过滤、指定团队授权、组织授权并集、匿名空列表、头像回显）+ [SubsystemPortal.test.tsx](../../ui/src/pages/subsystems/__tests__/SubsystemPortal.test.tsx)（4 例：列表/空态/进入携带 appid/加载失败空态）+ [local-dev/subsystem-e2e.mjs](../../local-dev/subsystem-e2e.mjs)（SUB-112 ~ SUB-116） | PASS（2026-11-15，单测 71/71、vitest 4/4、E2E 122/122） |
 
 | @SUB-S91 / @SUB-S93 | `../moai_bi/local-dev/platform-message-e2e.mjs` | 直连待验收；历史中转15/15不代表当前；全员广播未对共享环境执行 |
 | @SUB-S92 / @SUB-S94～S96 | `SubsysMessageTests.cs`、`NotificationTokenTests.cs` | PASS 子系统82/82，客户端35/35（2026-11-27）；覆盖原始委托/版本、类型/受众及到期拒绝，真实连接撤销待E2E |
+
+## 系统协作面 AI 模型目录（2026-12-01）
+
+| @SUB-S102～S105 | [local-dev/subsystem-e2e.mjs](../../local-dev/subsystem-e2e.mjs)（SUB-102 ~ SUB-105：列表 200/项结构与能力标记布尔/应用接入同权 200/无凭据 401） | 待验收（BI 侧接入后回归） |
 
 ## 通用用户委托（2026-11-27）
 | 场景 | 验证物 | 结果（日期） |
@@ -101,3 +105,14 @@ cd ui && npx vitest run src/pages/admin/__tests__/AdminAccessApps.test.tsx src/p
 - 心跳窗口过期转离线（60s 无心跳实例掉出 ZSET）未做等待型自动化（等 60s 成本高），由 Lua 脚本窗口语义与 SUB-11（初始离线）/SUB-72/74（实例数计数）双向佐证。
 - 存量子系统 token（旧 typ/claim）与旧端点在合并部署后失效，需重新换取；存量 moai-sa- 直连凭据与密钥哈希迁移后继续有效（asserts/access_app_merge_subsystem.sql 迁移保 id/密钥不变）。
 - 密钥存储已转 AES 可逆（v2: 前缀）；存量 PBKDF2 哈希行不可回显（reveal 400），验证不受影响，重置后转可查看格式。
+
+## mesh token / 模型网关 / 能力开放面（2026-12-01）
+
+| 场景 | 验证物 | 结果（日期） |
+|---|---|---|
+| @SUB-S110 ~ @SUB-S116（部分） | 存量回归 [local-dev/subsystem-e2e.mjs](../../local-dev/subsystem-e2e.mjs)（SUB-81a 裸 appid 直连 401 raw_key_rejected / SUB-82a~d / SUB-90 / SUB-114 公钥分发 keyId+PEM+iss+aud；token 换取与机器面全链路） | PASS 135/135（2026-12-01，e2e 脚本同步更新为 token 化口径并新增 SUB-120/121 mesh 段） |
+| @SUB-S120 ~ @SUB-S121（scope 拦截 + 网关，SUB-120a~d/SUB-121a~c） | [local-dev/subsystem-e2e.mjs](../../local-dev/subsystem-e2e.mjs)：创建携带 scopes 落库 → mesh token 换取 → `ai:invoke` 打 models 目录 403 insufficient_scope → 网关缺团队头 400 / 团队头非法 400 / 随机模型 404 model_not_found（到达模型解析 = 鉴权/团队门禁全通） | PASS 135/135（2026-12-01） |
+| @SUB-S122 ~ @SUB-S128（能力开放面段） | 团队面代理段：[local-dev/subsys-capability-e2e.mjs](../../local-dev/subsys-capability-e2e.mjs)（SC-01~07：内置 stub 子系统（RSA 验签 mesh token）→ 登记基地址+指定团队+`capability:invoke` → 团队 A 概览/清单代理（自签 token 过 stub 验签、gen_report 工具可见）→ 未授权团队 B 不可见/详情 404；顺带定版 `inputSchema` 口径=JSON Schema 文本字符串）；BI 侧开放面：moai_bi `local-dev/openface-e2e.mjs` 15/15（能力发现/伪造拒/团队门禁/授权团队过 MCP 门禁进协议层/token 全网通用）+ `clients/MoAI.Subsystem.Client/Mesh` 验签组件 | 团队面代理 PASS 7/7、BI 开放面 PASS 15/15（2026-12-01）；agent 绑定→call_tool 真调用段待模型渠道配置后随应用会话验证 |
+
+验证脚本：`node local-dev/subsystem-e2e.mjs http://127.0.0.1:5000`（135/135，含 mesh/scope/网关段）。
+

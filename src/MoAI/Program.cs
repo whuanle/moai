@@ -206,6 +206,9 @@ app.MapHub<SubsysEventHub>(SubsystemAuthDefaults.HubPath)
 // Agent 应用对话（AG-UI SSE 端点 /api/app/{appId}/chat）
 app.MapAppAgentEndpoints();
 
+// 子系统模型网关（OpenAI Responses 兼容 /api/subsys/ai/v1/responses）：鉴权由 SubsysAccessMiddleware 完成
+app.MapSubsystemModelGateway();
+
 // 应用 ACP 服务器（/api/teamres/app/{appId}/acp，agent-to-agent）：鉴权（app_acp 范围与 appId 归属）同由中间件统一处理
 app.MapAppAcpEndpoint();
 

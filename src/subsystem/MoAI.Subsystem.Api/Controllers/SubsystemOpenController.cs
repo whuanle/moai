@@ -45,6 +45,19 @@ public class SubsystemOpenController : ControllerBase
     }
 
     /// <summary>
+    /// mesh token 公钥分发（匿名）：子系统开放面（/api/open/**）验签 mesh token 用；
+    /// 公钥只能验签不能签发。子系统首次验签前实时拉取一次并缓存内存，验签失败且 keyId 变化时重拉.
+    /// </summary>
+    /// <param name="ct">取消令牌.</param>
+    /// <returns>返回 <see cref="QueryMeshPublicKeyCommandResponse"/>.</returns>
+    [HttpGet("mesh/public-key")]
+    [AllowAnonymous]
+    public Task<QueryMeshPublicKeyCommandResponse> MeshPublicKey(CancellationToken ct)
+    {
+        return _mediator.Send(new QueryMeshPublicKeyCommand(), ct).AsTask();
+    }
+
+    /// <summary>
     /// 机器 token 刷新（匿名）：refresh token 轮换新 access/refresh 对，免重发 appid+密钥；
     /// 接入删除/停用后凭库内实时校验拒绝.
     /// </summary>

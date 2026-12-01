@@ -119,6 +119,64 @@ export interface AdminTransferTeamOwnerCommand extends Parsable {
     userId?: string | null;
 }
 /**
+ * Represents a context entry providing additional information to the agent.
+ */
+export interface AGUIContext extends Parsable {
+    /**
+     * Gets or sets the description of the context entry.
+     */
+    description?: string | null;
+    /**
+     * Gets or sets the value of the context entry.
+     */
+    value?: string | null;
+}
+export interface AGUIMessage extends Parsable {
+    /**
+     * The id property
+     */
+    id?: string | null;
+    /**
+     * The role property
+     */
+    role?: string | null;
+}
+export interface AGUIResume extends Parsable {
+    /**
+     * The interruptId property
+     */
+    interruptId?: string | null;
+    /**
+     * The payload property
+     */
+    payload?: UntypedNode | null;
+    /**
+     * The status property
+     */
+    status?: string | null;
+}
+/**
+ * Represents a tool available for the agent to use.
+ */
+export interface AGUITool extends Parsable {
+    /**
+     * Gets or sets the description of the tool.
+     */
+    description?: string | null;
+    /**
+     * Gets or sets arbitrary tool metadata (e.g. a2ui schema).
+     */
+    metadata?: UntypedNode | null;
+    /**
+     * Gets or sets the name of the tool.
+     */
+    name?: string | null;
+    /**
+     * Gets or sets the JSON Schema describing the tool's parameters.
+     */
+    parameters?: UntypedNode | null;
+}
+/**
  * 模型元数据，映射自 MoPlatform models.json 中的模型对象.
  */
 export interface AIChannelModelMeta extends Parsable {
@@ -310,6 +368,23 @@ export interface AppAgentOptionItem extends Parsable {
      * 应用名称.
      */
     name?: string | null;
+}
+/**
+ * 应用绑定的子系统能力工具（app_agent_config.subsystem_tools 元素）：指向某子系统开放面（/api/open）能力清单中的一个 MCP 工具，运行时由SubsystemAppToolProvider 装配为子系统工具（Kind=subsystem，经 call_tool 调用）.
+ */
+export interface AppAgentSubsystemToolBinding extends Parsable {
+    /**
+     * 能力 id（子系统开放面能力清单内）.
+     */
+    capabilityId?: string | null;
+    /**
+     * 子系统接入 id（access_app.id）.
+     */
+    subsystemId?: Guid | null;
+    /**
+     * 工具名（子系统开放面 MCP tool name）.
+     */
+    tool?: string | null;
 }
 /**
  * 应用开通的外部渠道项.
@@ -1463,6 +1538,42 @@ export function createAdminTransferTeamOwnerCommandFromDiscriminatorValue(parseN
     return deserializeIntoAdminTransferTeamOwnerCommand;
 }
 /**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {AGUIContext}
+ */
+// @ts-ignore
+export function createAGUIContextFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoAGUIContext;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {AGUIMessage}
+ */
+// @ts-ignore
+export function createAGUIMessageFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoAGUIMessage;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {AGUIResume}
+ */
+// @ts-ignore
+export function createAGUIResumeFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoAGUIResume;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {AGUITool}
+ */
+// @ts-ignore
+export function createAGUIToolFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoAGUITool;
+}
+/**
  * 创建 AI 渠道.
  */
 export interface CreateAIChannelCommand extends Parsable {
@@ -1559,6 +1670,15 @@ export function createAppAccessPointConfigResponseFromDiscriminatorValue(parseNo
 // @ts-ignore
 export function createAppAgentOptionItemFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoAppAgentOptionItem;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {AppAgentSubsystemToolBinding}
+ */
+// @ts-ignore
+export function createAppAgentSubsystemToolBindingFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoAppAgentSubsystemToolBinding;
 }
 /**
  * 创建团队应用，需要团队 Admin 及以上角色.
@@ -3540,6 +3660,15 @@ export function createPreUploadWikiDocumentCommandResponseFromDiscriminatorValue
     return deserializeIntoPreUploadWikiDocumentCommandResponse;
 }
 /**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {ProbeSubsystemCapabilityCommandResponse}
+ */
+// @ts-ignore
+export function createProbeSubsystemCapabilityCommandResponseFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoProbeSubsystemCapabilityCommandResponse;
+}
+/**
  * 创建提示词；TeamId 为 0 时创建个人提示词仅本人可见可用，TeamId 大于 0 时创建团队提示词，需要团队 Admin 及以上角色.
  */
 export interface CreatePromptCommand extends Parsable {
@@ -4975,6 +5104,33 @@ export function createQueryTeamsCommandResponseFromDiscriminatorValue(parseNode:
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {QueryTeamSubsystemCapabilitiesCommandResponse}
+ */
+// @ts-ignore
+export function createQueryTeamSubsystemCapabilitiesCommandResponseFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoQueryTeamSubsystemCapabilitiesCommandResponse;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {QueryTeamSubsystemCapabilitiesCommandResponseItem}
+ */
+// @ts-ignore
+export function createQueryTeamSubsystemCapabilitiesCommandResponseItemFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoQueryTeamSubsystemCapabilitiesCommandResponseItem;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {QueryTeamSubsystemCapabilityCommandResponse}
+ */
+// @ts-ignore
+export function createQueryTeamSubsystemCapabilityCommandResponseFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoQueryTeamSubsystemCapabilityCommandResponse;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {QueryTeamTimerExecutionsCommandResponse}
  */
 // @ts-ignore
@@ -5385,6 +5541,15 @@ export function createRevealSubsysAppSecretCommandResponseFromDiscriminatorValue
 // @ts-ignore
 export function createReviewPublicationCommandFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoReviewPublicationCommand;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {RunAgentInput}
+ */
+// @ts-ignore
+export function createRunAgentInputFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoRunAgentInput;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -5850,9 +6015,9 @@ export interface CreateSubsysAppCommand extends Parsable {
      */
     avatarPath?: string | null;
     /**
-     * 委托 SSO 登录回调地址列表（子系统侧完整 URL，最多 10 个，允许测试/生产多入口；仅子系统，空=暂不开放登录接入）.
+     * 子系统基地址（如 https://bi.example.com，仅子系统使用；应用接入忽略该字段）：委托 SSO 回调固定为 基地址+/sso/callback 由服务端拼接，后续服务能力（MCP）调用同源；空=暂不开放登录接入（UI 表单必填引导，API 允许先建接入后补地址）.
      */
-    callbackUrls?: string[] | null;
+    baseUrl?: string | null;
     /**
      * 描述，可选.
      */
@@ -5865,6 +6030,10 @@ export interface CreateSubsysAppCommand extends Parsable {
      * 接入名称.
      */
     name?: string | null;
+    /**
+     * 服务间调用范围（mesh token scope 目录，见 SubsystemScopes）；null/空=全量放行（与存量行兼容）.
+     */
+    scopes?: string[] | null;
     /**
      * 指定团队范围下的授权团队 id 列表，可为空（此时仅组织授权生效）.
      */
@@ -5902,6 +6071,42 @@ export interface CreateSubsysAppCommandResponse extends Parsable {
      * 密钥展示掩码（前 4 + **** + 后 4，便于核对；原文可随时经 reveal-secret 端点信封加密查看）.
      */
     secretMask?: string | null;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {SubsystemCapabilityCatalog}
+ */
+// @ts-ignore
+export function createSubsystemCapabilityCatalogFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoSubsystemCapabilityCatalog;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {SubsystemCapability}
+ */
+// @ts-ignore
+export function createSubsystemCapabilityFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoSubsystemCapability;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {SubsystemCapabilityHeader}
+ */
+// @ts-ignore
+export function createSubsystemCapabilityHeaderFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoSubsystemCapabilityHeader;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {SubsystemCapabilityTool}
+ */
+// @ts-ignore
+export function createSubsystemCapabilityToolFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoSubsystemCapabilityTool;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -7532,6 +7737,53 @@ export function deserializeIntoAdminTransferTeamOwnerCommand(adminTransferTeamOw
  * @returns {Record<string, (node: ParseNode) => void>}
  */
 // @ts-ignore
+export function deserializeIntoAGUIContext(aGUIContext: Partial<AGUIContext> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "description": n => { aGUIContext.description = n.getStringValue(); },
+        "value": n => { aGUIContext.value = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoAGUIMessage(aGUIMessage: Partial<AGUIMessage> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "id": n => { aGUIMessage.id = n.getStringValue(); },
+        "role": n => { aGUIMessage.role = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoAGUIResume(aGUIResume: Partial<AGUIResume> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "interruptId": n => { aGUIResume.interruptId = n.getStringValue(); },
+        "payload": n => { aGUIResume.payload = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+        "status": n => { aGUIResume.status = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoAGUITool(aGUITool: Partial<AGUITool> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "description": n => { aGUITool.description = n.getStringValue(); },
+        "metadata": n => { aGUITool.metadata = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+        "name": n => { aGUITool.name = n.getStringValue(); },
+        "parameters": n => { aGUITool.parameters = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
 export function deserializeIntoAIChannelModelMeta(aIChannelModelMeta: Partial<AIChannelModelMeta> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "contextWindow": n => { aIChannelModelMeta.contextWindow = n.getNumberValue(); },
@@ -7604,6 +7856,18 @@ export function deserializeIntoAppAgentOptionItem(appAgentOptionItem: Partial<Ap
         "avatarPath": n => { appAgentOptionItem.avatarPath = n.getStringValue(); },
         "circular": n => { appAgentOptionItem.circular = n.getBooleanValue(); },
         "name": n => { appAgentOptionItem.name = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoAppAgentSubsystemToolBinding(appAgentSubsystemToolBinding: Partial<AppAgentSubsystemToolBinding> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "capabilityId": n => { appAgentSubsystemToolBinding.capabilityId = n.getStringValue(); },
+        "subsystemId": n => { appAgentSubsystemToolBinding.subsystemId = n.getGuidValue(); },
+        "tool": n => { appAgentSubsystemToolBinding.tool = n.getStringValue(); },
     }
 }
 /**
@@ -8525,10 +8789,11 @@ export function deserializeIntoCreateSubsysAppCommand(createSubsysAppCommand: Pa
     return {
         "appType": n => { createSubsysAppCommand.appType = n.getEnumValue<AccessAppType>(AccessAppTypeObject); },
         "avatarPath": n => { createSubsysAppCommand.avatarPath = n.getStringValue(); },
-        "callbackUrls": n => { createSubsysAppCommand.callbackUrls = n.getCollectionOfPrimitiveValues<string>(); },
+        "baseUrl": n => { createSubsysAppCommand.baseUrl = n.getStringValue(); },
         "description": n => { createSubsysAppCommand.description = n.getStringValue(); },
         "key": n => { createSubsysAppCommand.key = n.getStringValue(); },
         "name": n => { createSubsysAppCommand.name = n.getStringValue(); },
+        "scopes": n => { createSubsysAppCommand.scopes = n.getCollectionOfPrimitiveValues<string>(); },
         "teamIds": n => { createSubsysAppCommand.teamIds = n.getCollectionOfPrimitiveValues<number>(); },
         "teamScope": n => { createSubsysAppCommand.teamScope = n.getEnumValue<SubsystemTeamScope>(SubsystemTeamScopeObject); },
     }
@@ -10062,6 +10327,19 @@ export function deserializeIntoPreUploadWikiDocumentCommandResponse(preUploadWik
  * @returns {Record<string, (node: ParseNode) => void>}
  */
 // @ts-ignore
+export function deserializeIntoProbeSubsystemCapabilityCommandResponse(probeSubsystemCapabilityCommandResponse: Partial<ProbeSubsystemCapabilityCommandResponse> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "capabilityCount": n => { probeSubsystemCapabilityCommandResponse.capabilityCount = n.getNumberValue(); },
+        "error": n => { probeSubsystemCapabilityCommandResponse.errorEscaped = n.getStringValue(); },
+        "online": n => { probeSubsystemCapabilityCommandResponse.online = n.getBooleanValue(); },
+        "toolCount": n => { probeSubsystemCapabilityCommandResponse.toolCount = n.getNumberValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
 export function deserializeIntoPromptItem(promptItem: Partial<PromptItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         ...deserializeIntoAuditsInfo(promptItem),
@@ -10392,6 +10670,7 @@ export function deserializeIntoQueryAppAgentConfigCommandResponse(queryAppAgentC
         "quickInputs": n => { queryAppAgentConfigCommandResponse.quickInputs = n.getCollectionOfPrimitiveValues<string>(); },
         "skills": n => { queryAppAgentConfigCommandResponse.skills = n.getCollectionOfPrimitiveValues<Guid>(); },
         "status": n => { queryAppAgentConfigCommandResponse.status = n.getNumberValue(); },
+        "subsystemTools": n => { queryAppAgentConfigCommandResponse.subsystemTools = n.getCollectionOfObjectValues<AppAgentSubsystemToolBinding>(createAppAgentSubsystemToolBindingFromDiscriminatorValue); },
         "teamAgentIds": n => { queryAppAgentConfigCommandResponse.teamAgentIds = n.getCollectionOfPrimitiveValues<Guid>(); },
         "teamAgents": n => { queryAppAgentConfigCommandResponse.teamAgents = n.getCollectionOfObjectValues<AppTeamAgentOption>(createAppTeamAgentOptionFromDiscriminatorValue); },
         "teamId": n => { queryAppAgentConfigCommandResponse.teamId = n.getStringValue(); },
@@ -11924,7 +12203,8 @@ export function deserializeIntoQuerySubsysAppsCommandResponseItem(querySubsysApp
         "authorizedTeamCount": n => { querySubsysAppsCommandResponseItem.authorizedTeamCount = n.getNumberValue(); },
         "authorizedTeams": n => { querySubsysAppsCommandResponseItem.authorizedTeams = n.getCollectionOfObjectValues<AuthorizedTeamItem>(createAuthorizedTeamItemFromDiscriminatorValue); },
         "avatarPath": n => { querySubsysAppsCommandResponseItem.avatarPath = n.getStringValue(); },
-        "callbackUrls": n => { querySubsysAppsCommandResponseItem.callbackUrls = n.getCollectionOfPrimitiveValues<string>(); },
+        "baseUrl": n => { querySubsysAppsCommandResponseItem.baseUrl = n.getStringValue(); },
+        "capabilityOnline": n => { querySubsysAppsCommandResponseItem.capabilityOnline = n.getBooleanValue(); },
         "description": n => { querySubsysAppsCommandResponseItem.description = n.getStringValue(); },
         "id": n => { querySubsysAppsCommandResponseItem.id = n.getGuidValue(); },
         "key": n => { querySubsysAppsCommandResponseItem.key = n.getStringValue(); },
@@ -11932,7 +12212,9 @@ export function deserializeIntoQuerySubsysAppsCommandResponseItem(querySubsysApp
         "name": n => { querySubsysAppsCommandResponseItem.name = n.getStringValue(); },
         "online": n => { querySubsysAppsCommandResponseItem.online = n.getBooleanValue(); },
         "onlineInstances": n => { querySubsysAppsCommandResponseItem.onlineInstances = n.getNumberValue(); },
+        "scopes": n => { querySubsysAppsCommandResponseItem.scopes = n.getCollectionOfPrimitiveValues<string>(); },
         "secretMask": n => { querySubsysAppsCommandResponseItem.secretMask = n.getStringValue(); },
+        "ssoCallbackUrl": n => { querySubsysAppsCommandResponseItem.ssoCallbackUrl = n.getStringValue(); },
         "status": n => { querySubsysAppsCommandResponseItem.status = n.getEnumValue<AccessAppStatus>(AccessAppStatusObject); },
         "teamScope": n => { querySubsysAppsCommandResponseItem.teamScope = n.getEnumValue<SubsystemTeamScope>(SubsystemTeamScopeObject); },
     }
@@ -11966,7 +12248,6 @@ export function deserializeIntoQuerySubsystemSsoAccessCommand(querySubsystemSsoA
     return {
         "contextUserId": n => { querySubsystemSsoAccessCommand.contextUserId = n.getStringValue(); },
         "contextUserType": n => { querySubsystemSsoAccessCommand.contextUserType = n.getEnumValue<UserType>(UserTypeObject); },
-        "redirectUri": n => { querySubsystemSsoAccessCommand.redirectUri = n.getStringValue(); },
         "subsystemKey": n => { querySubsystemSsoAccessCommand.subsystemKey = n.getStringValue(); },
     }
 }
@@ -12192,6 +12473,45 @@ export function deserializeIntoQueryTeamResourceKeysCommandResponse(queryTeamRes
 export function deserializeIntoQueryTeamsCommandResponse(queryTeamsCommandResponse: Partial<QueryTeamsCommandResponse> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "items": n => { queryTeamsCommandResponse.items = n.getCollectionOfObjectValues<TeamItem>(createTeamItemFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoQueryTeamSubsystemCapabilitiesCommandResponse(queryTeamSubsystemCapabilitiesCommandResponse: Partial<QueryTeamSubsystemCapabilitiesCommandResponse> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "items": n => { queryTeamSubsystemCapabilitiesCommandResponse.items = n.getCollectionOfObjectValues<QueryTeamSubsystemCapabilitiesCommandResponseItem>(createQueryTeamSubsystemCapabilitiesCommandResponseItemFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoQueryTeamSubsystemCapabilitiesCommandResponseItem(queryTeamSubsystemCapabilitiesCommandResponseItem: Partial<QueryTeamSubsystemCapabilitiesCommandResponseItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "capabilityCount": n => { queryTeamSubsystemCapabilitiesCommandResponseItem.capabilityCount = n.getNumberValue(); },
+        "description": n => { queryTeamSubsystemCapabilitiesCommandResponseItem.description = n.getStringValue(); },
+        "error": n => { queryTeamSubsystemCapabilitiesCommandResponseItem.errorEscaped = n.getStringValue(); },
+        "key": n => { queryTeamSubsystemCapabilitiesCommandResponseItem.key = n.getStringValue(); },
+        "name": n => { queryTeamSubsystemCapabilitiesCommandResponseItem.name = n.getStringValue(); },
+        "online": n => { queryTeamSubsystemCapabilitiesCommandResponseItem.online = n.getBooleanValue(); },
+        "subsystemId": n => { queryTeamSubsystemCapabilitiesCommandResponseItem.subsystemId = n.getGuidValue(); },
+        "toolCount": n => { queryTeamSubsystemCapabilitiesCommandResponseItem.toolCount = n.getNumberValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoQueryTeamSubsystemCapabilityCommandResponse(queryTeamSubsystemCapabilityCommandResponse: Partial<QueryTeamSubsystemCapabilityCommandResponse> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "catalog": n => { queryTeamSubsystemCapabilityCommandResponse.catalog = n.getObjectValue<SubsystemCapabilityCatalog>(createSubsystemCapabilityCatalogFromDiscriminatorValue); },
+        "error": n => { queryTeamSubsystemCapabilityCommandResponse.errorEscaped = n.getStringValue(); },
+        "online": n => { queryTeamSubsystemCapabilityCommandResponse.online = n.getBooleanValue(); },
     }
 }
 /**
@@ -12816,6 +13136,24 @@ export function deserializeIntoReviewPublicationCommand(reviewPublicationCommand
  * @returns {Record<string, (node: ParseNode) => void>}
  */
 // @ts-ignore
+export function deserializeIntoRunAgentInput(runAgentInput: Partial<RunAgentInput> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "context": n => { runAgentInput.context = n.getCollectionOfObjectValues<AGUIContext>(createAGUIContextFromDiscriminatorValue); },
+        "forwardedProps": n => { runAgentInput.forwardedProps = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+        "messages": n => { runAgentInput.messages = n.getCollectionOfObjectValues<AGUIMessage>(createAGUIMessageFromDiscriminatorValue); },
+        "parentRunId": n => { runAgentInput.parentRunId = n.getStringValue(); },
+        "resume": n => { runAgentInput.resume = n.getCollectionOfObjectValues<AGUIResume>(createAGUIResumeFromDiscriminatorValue); },
+        "runId": n => { runAgentInput.runId = n.getStringValue(); },
+        "state": n => { runAgentInput.state = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+        "threadId": n => { runAgentInput.threadId = n.getStringValue(); },
+        "tools": n => { runAgentInput.tools = n.getCollectionOfObjectValues<AGUITool>(createAGUIToolFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
 export function deserializeIntoRunPluginCommand(runPluginCommand: Partial<RunPluginCommand> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "configJson": n => { runPluginCommand.configJson = n.getStringValue(); },
@@ -12883,6 +13221,7 @@ export function deserializeIntoSaveAppAgentConfigCommand(saveAppAgentConfigComma
         "prompts": n => { saveAppAgentConfigCommand.prompts = n.getCollectionOfPrimitiveValues<number>(); },
         "quickInputs": n => { saveAppAgentConfigCommand.quickInputs = n.getCollectionOfPrimitiveValues<string>(); },
         "skills": n => { saveAppAgentConfigCommand.skills = n.getCollectionOfPrimitiveValues<Guid>(); },
+        "subsystemTools": n => { saveAppAgentConfigCommand.subsystemTools = n.getCollectionOfObjectValues<AppAgentSubsystemToolBinding>(createAppAgentSubsystemToolBindingFromDiscriminatorValue); },
         "teamAgentIds": n => { saveAppAgentConfigCommand.teamAgentIds = n.getCollectionOfPrimitiveValues<Guid>(); },
         "wikiIds": n => { saveAppAgentConfigCommand.wikiIds = n.getCollectionOfPrimitiveValues<string>(); },
         "workflowApps": n => { saveAppAgentConfigCommand.workflowApps = n.getCollectionOfPrimitiveValues<Guid>(); },
@@ -13426,6 +13765,54 @@ export function deserializeIntoSubstituteVariableCommandResponse(substituteVaria
  * @returns {Record<string, (node: ParseNode) => void>}
  */
 // @ts-ignore
+export function deserializeIntoSubsystemCapability(subsystemCapability: Partial<SubsystemCapability> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "description": n => { subsystemCapability.description = n.getStringValue(); },
+        "id": n => { subsystemCapability.id = n.getStringValue(); },
+        "name": n => { subsystemCapability.name = n.getStringValue(); },
+        "tools": n => { subsystemCapability.tools = n.getCollectionOfObjectValues<SubsystemCapabilityTool>(createSubsystemCapabilityToolFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoSubsystemCapabilityCatalog(subsystemCapabilityCatalog: Partial<SubsystemCapabilityCatalog> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "capabilities": n => { subsystemCapabilityCatalog.capabilities = n.getCollectionOfObjectValues<SubsystemCapability>(createSubsystemCapabilityFromDiscriminatorValue); },
+        "subsystem": n => { subsystemCapabilityCatalog.subsystem = n.getObjectValue<SubsystemCapabilityHeader>(createSubsystemCapabilityHeaderFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoSubsystemCapabilityHeader(subsystemCapabilityHeader: Partial<SubsystemCapabilityHeader> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "description": n => { subsystemCapabilityHeader.description = n.getStringValue(); },
+        "name": n => { subsystemCapabilityHeader.name = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoSubsystemCapabilityTool(subsystemCapabilityTool: Partial<SubsystemCapabilityTool> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "description": n => { subsystemCapabilityTool.description = n.getStringValue(); },
+        "inputSchema": n => { subsystemCapabilityTool.inputSchema = n.getStringValue(); },
+        "name": n => { subsystemCapabilityTool.name = n.getStringValue(); },
+        "title": n => { subsystemCapabilityTool.title = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
 export function deserializeIntoSubsystemOrgGrantInfoItem(subsystemOrgGrantInfoItem: Partial<SubsystemOrgGrantInfoItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "orgRoleId": n => { subsystemOrgGrantInfoItem.orgRoleId = n.getNumberValue(); },
@@ -13454,7 +13841,6 @@ export function deserializeIntoSubsystemSsoAuthorizeCommand(subsystemSsoAuthoriz
     return {
         "contextUserId": n => { subsystemSsoAuthorizeCommand.contextUserId = n.getStringValue(); },
         "contextUserType": n => { subsystemSsoAuthorizeCommand.contextUserType = n.getEnumValue<UserType>(UserTypeObject); },
-        "redirectUri": n => { subsystemSsoAuthorizeCommand.redirectUri = n.getStringValue(); },
         "state": n => { subsystemSsoAuthorizeCommand.state = n.getStringValue(); },
         "subsystemKey": n => { subsystemSsoAuthorizeCommand.subsystemKey = n.getStringValue(); },
     }
@@ -14463,10 +14849,11 @@ export function deserializeIntoUpdateSkillCommand(updateSkillCommand: Partial<Up
 export function deserializeIntoUpdateSubsysAppCommand(updateSubsysAppCommand: Partial<UpdateSubsysAppCommand> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "avatarPath": n => { updateSubsysAppCommand.avatarPath = n.getStringValue(); },
-        "callbackUrls": n => { updateSubsysAppCommand.callbackUrls = n.getCollectionOfPrimitiveValues<string>(); },
+        "baseUrl": n => { updateSubsysAppCommand.baseUrl = n.getStringValue(); },
         "description": n => { updateSubsysAppCommand.description = n.getStringValue(); },
         "id": n => { updateSubsysAppCommand.id = n.getGuidValue(); },
         "name": n => { updateSubsysAppCommand.name = n.getStringValue(); },
+        "scopes": n => { updateSubsysAppCommand.scopes = n.getCollectionOfPrimitiveValues<string>(); },
         "status": n => { updateSubsysAppCommand.status = n.getEnumValue<AccessAppStatus>(AccessAppStatusObject); },
         "teamIds": n => { updateSubsysAppCommand.teamIds = n.getCollectionOfPrimitiveValues<number>(); },
         "teamScope": n => { updateSubsysAppCommand.teamScope = n.getEnumValue<SubsystemTeamScope>(SubsystemTeamScopeObject); },
@@ -17384,6 +17771,27 @@ export interface PreUploadWikiDocumentCommandResponse extends Parsable {
     uploadUrl?: string | null;
 }
 /**
+ * 能力探测结果：开放面在线状态与能力/工具计数.
+ */
+export interface ProbeSubsystemCapabilityCommandResponse extends Parsable {
+    /**
+     * 能力数量.
+     */
+    capabilityCount?: number | null;
+    /**
+     * 离线原因（在线为空）.
+     */
+    errorEscaped?: string | null;
+    /**
+     * 开放面是否在线.
+     */
+    online?: boolean | null;
+    /**
+     * 工具总数.
+     */
+    toolCount?: number | null;
+}
+/**
  * 提示词列表项，不含内容；个人/团队/市场列表共用.
  */
 export interface PromptItem extends AuditsInfo, Parsable {
@@ -18057,6 +18465,10 @@ export interface QueryAppAgentConfigCommandResponse extends Parsable {
      * 配置状态：0=草稿有未发布变更 1=当前草稿与已发布一致；已发布应用 status=0 时线上仍按发布快照执行.
      */
     status?: number | null;
+    /**
+     * 绑定的子系统能力工具列表.
+     */
+    subsystemTools?: AppAgentSubsystemToolBinding[] | null;
     /**
      * 绑定的团队智能体 id 列表（元素为 team_agent.id，uuid，须为本团队启用中智能体）.
      */
@@ -20613,9 +21025,13 @@ export interface QuerySubsysAppsCommandResponseItem extends AuditsInfo, Parsable
      */
     avatarPath?: string | null;
     /**
-     * 委托 SSO 登录回调地址列表（仅子系统行，空列表=未开放登录接入）.
+     * 子系统基地址（origin，仅子系统行；存量行回退解析 callback_urls 首项），空串=未开放登录接入.
      */
-    callbackUrls?: string[] | null;
+    baseUrl?: string | null;
+    /**
+     * 开放面能力探针：子系统是否在线（探测缓存，仅子系统行；null=未探测/不适用）.
+     */
+    capabilityOnline?: boolean | null;
     /**
      * 描述.
      */
@@ -20645,9 +21061,17 @@ export interface QuerySubsysAppsCommandResponseItem extends AuditsInfo, Parsable
      */
     onlineInstances?: number | null;
     /**
+     * 服务间调用范围（mesh token scope 目录）；空数组=全量放行.
+     */
+    scopes?: string[] | null;
+    /**
      * 密钥展示掩码（前 4 + **** + 后 4，便于核对；原文可经 reveal-secret 端点信封加密查看）.
      */
     secretMask?: string | null;
+    /**
+     * 委托 SSO 固定回调地址（基地址+/sso/callback，服务端拼接；仅子系统行，未配置为空串）.
+     */
+    ssoCallbackUrl?: string | null;
     /**
      * 状态：enabled/disabled.
      */
@@ -20687,10 +21111,6 @@ export interface QuerySubsystemSsoAccessCommand extends Parsable {
      * 通过上下文自动配置用户了偶像，前端不需要传递.
      */
     contextUserType?: UserType | null;
-    /**
-     * 本次计划回跳的回调地址（子系统多入口），可选；传入时须在注册列表内.
-     */
-    redirectUri?: string | null;
     /**
      * 子系统标识（appid）.
      */
@@ -21033,6 +21453,69 @@ export interface QueryTeamsCommandResponse extends Parsable {
      * 团队集合.
      */
     items?: TeamItem[] | null;
+}
+/**
+ * 团队子系统能力概览查询结果.
+ */
+export interface QueryTeamSubsystemCapabilitiesCommandResponse extends Parsable {
+    /**
+     * 子系统能力概览列表.
+     */
+    items?: QueryTeamSubsystemCapabilitiesCommandResponseItem[] | null;
+}
+/**
+ * 子系统能力概览项.
+ */
+export interface QueryTeamSubsystemCapabilitiesCommandResponseItem extends Parsable {
+    /**
+     * 能力数量.
+     */
+    capabilityCount?: number | null;
+    /**
+     * 子系统描述.
+     */
+    description?: string | null;
+    /**
+     * 离线原因（在线为空）.
+     */
+    errorEscaped?: string | null;
+    /**
+     * 接入 appid.
+     */
+    key?: string | null;
+    /**
+     * 子系统名称.
+     */
+    name?: string | null;
+    /**
+     * 开放面是否在线（探测缓存）.
+     */
+    online?: boolean | null;
+    /**
+     * 子系统接入 id.
+     */
+    subsystemId?: Guid | null;
+    /**
+     * 工具总数.
+     */
+    toolCount?: number | null;
+}
+/**
+ * 团队子系统能力清单查询结果.
+ */
+export interface QueryTeamSubsystemCapabilityCommandResponse extends Parsable {
+    /**
+     * 能力清单（在线时非空）.
+     */
+    catalog?: SubsystemCapabilityCatalog | null;
+    /**
+     * 离线原因（在线为空）.
+     */
+    errorEscaped?: string | null;
+    /**
+     * 开放面是否在线（探测缓存）.
+     */
+    online?: boolean | null;
 }
 /**
  * 团队定时器执行历史响应.
@@ -22065,6 +22548,47 @@ export interface ReviewPublicationCommand extends Parsable {
     reviewComment?: string | null;
 }
 /**
+ * Input payload for running an AG-UI agent.
+ */
+export interface RunAgentInput extends Parsable {
+    /**
+     * Gets or sets contextual information for the agent.
+     */
+    context?: AGUIContext[] | null;
+    /**
+     * Gets or sets additional forwarded properties from the client.
+     */
+    forwardedProps?: UntypedNode | null;
+    /**
+     * Gets or sets the conversation messages.
+     */
+    messages?: AGUIMessage[] | null;
+    /**
+     * Gets or sets the parent run identifier for branching/time travel.
+     */
+    parentRunId?: string | null;
+    /**
+     * Gets or sets the resume entries for continuing an interrupted run.Each entry addresses one interrupt from the previous run.
+     */
+    resume?: AGUIResume[] | null;
+    /**
+     * Gets or sets the run identifier.
+     */
+    runId?: string | null;
+    /**
+     * Gets or sets the state to pass to the agent.
+     */
+    state?: UntypedNode | null;
+    /**
+     * Gets or sets the thread identifier.
+     */
+    threadId?: string | null;
+    /**
+     * Gets or sets the tools available to the agent.
+     */
+    tools?: AGUITool[] | null;
+}
+/**
  * 执行插件，由执行引擎按 key 解析并运行.
  */
 export interface RunPluginCommand extends Parsable {
@@ -22235,6 +22759,10 @@ export interface SaveAppAgentConfigCommand extends Parsable {
      * 应用默认使用的技能 id 列表（元素为 skill.id，uuid），须为启用中的系统内置/市场公开/本团队技能；用户进入对话后可在应用设置中取消勾选；null 表示保持已保存的技能不变.
      */
     skills?: Guid[] | null;
+    /**
+     * 绑定的子系统能力工具列表（元素为子系统开放面能力清单中的工具），每个绑定的子系统须为启用中且该团队可用；null 表示保持已保存的绑定不变.
+     */
+    subsystemTools?: AppAgentSubsystemToolBinding[] | null;
     /**
      * 绑定的团队智能体 id 列表（元素为 team_agent.id 的 uuid），须为本团队已启用智能体，最多 20 个；绑定独立于子代理协作（app sdd D53）：主智能体提示词始终生效，子智能体派发由 executionSettings.subAgent.enabled 独立控制；null 表示保持已保存的绑定不变.
      */
@@ -22762,6 +23290,53 @@ export function serializeAdminTransferTeamOwnerCommand(writer: SerializationWrit
  * @param writer Serialization writer to use to serialize this model
  */
 // @ts-ignore
+export function serializeAGUIContext(writer: SerializationWriter, aGUIContext: Partial<AGUIContext> | undefined | null = {}) : void {
+    if (aGUIContext) {
+        writer.writeStringValue("description", aGUIContext.description);
+        writer.writeStringValue("value", aGUIContext.value);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeAGUIMessage(writer: SerializationWriter, aGUIMessage: Partial<AGUIMessage> | undefined | null = {}) : void {
+    if (aGUIMessage) {
+        writer.writeStringValue("id", aGUIMessage.id);
+        writer.writeStringValue("role", aGUIMessage.role);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeAGUIResume(writer: SerializationWriter, aGUIResume: Partial<AGUIResume> | undefined | null = {}) : void {
+    if (aGUIResume) {
+        writer.writeStringValue("interruptId", aGUIResume.interruptId);
+        writer.writeObjectValue("payload", aGUIResume.payload);
+        writer.writeStringValue("status", aGUIResume.status);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeAGUITool(writer: SerializationWriter, aGUITool: Partial<AGUITool> | undefined | null = {}) : void {
+    if (aGUITool) {
+        writer.writeStringValue("description", aGUITool.description);
+        writer.writeObjectValue("metadata", aGUITool.metadata);
+        writer.writeStringValue("name", aGUITool.name);
+        writer.writeObjectValue("parameters", aGUITool.parameters);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
 export function serializeAIChannelModelMeta(writer: SerializationWriter, aIChannelModelMeta: Partial<AIChannelModelMeta> | undefined | null = {}) : void {
     if (aIChannelModelMeta) {
         writer.writeNumberValue("contextWindow", aIChannelModelMeta.contextWindow);
@@ -22834,6 +23409,18 @@ export function serializeAppAgentOptionItem(writer: SerializationWriter, appAgen
         writer.writeStringValue("avatarPath", appAgentOptionItem.avatarPath);
         writer.writeBooleanValue("circular", appAgentOptionItem.circular);
         writer.writeStringValue("name", appAgentOptionItem.name);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeAppAgentSubsystemToolBinding(writer: SerializationWriter, appAgentSubsystemToolBinding: Partial<AppAgentSubsystemToolBinding> | undefined | null = {}) : void {
+    if (appAgentSubsystemToolBinding) {
+        writer.writeStringValue("capabilityId", appAgentSubsystemToolBinding.capabilityId);
+        writer.writeGuidValue("subsystemId", appAgentSubsystemToolBinding.subsystemId);
+        writer.writeStringValue("tool", appAgentSubsystemToolBinding.tool);
     }
 }
 /**
@@ -23756,10 +24343,11 @@ export function serializeCreateSubsysAppCommand(writer: SerializationWriter, cre
     if (createSubsysAppCommand) {
         writer.writeEnumValue<AccessAppType>("appType", createSubsysAppCommand.appType);
         writer.writeStringValue("avatarPath", createSubsysAppCommand.avatarPath);
-        writer.writeCollectionOfPrimitiveValues<string>("callbackUrls", createSubsysAppCommand.callbackUrls);
+        writer.writeStringValue("baseUrl", createSubsysAppCommand.baseUrl);
         writer.writeStringValue("description", createSubsysAppCommand.description);
         writer.writeStringValue("key", createSubsysAppCommand.key);
         writer.writeStringValue("name", createSubsysAppCommand.name);
+        writer.writeCollectionOfPrimitiveValues<string>("scopes", createSubsysAppCommand.scopes);
         writer.writeCollectionOfPrimitiveValues<number>("teamIds", createSubsysAppCommand.teamIds);
         writer.writeEnumValue<SubsystemTeamScope>("teamScope", createSubsysAppCommand.teamScope);
     }
@@ -25293,6 +25881,19 @@ export function serializePreUploadWikiDocumentCommandResponse(writer: Serializat
  * @param writer Serialization writer to use to serialize this model
  */
 // @ts-ignore
+export function serializeProbeSubsystemCapabilityCommandResponse(writer: SerializationWriter, probeSubsystemCapabilityCommandResponse: Partial<ProbeSubsystemCapabilityCommandResponse> | undefined | null = {}) : void {
+    if (probeSubsystemCapabilityCommandResponse) {
+        writer.writeNumberValue("capabilityCount", probeSubsystemCapabilityCommandResponse.capabilityCount);
+        writer.writeStringValue("error", probeSubsystemCapabilityCommandResponse.errorEscaped);
+        writer.writeBooleanValue("online", probeSubsystemCapabilityCommandResponse.online);
+        writer.writeNumberValue("toolCount", probeSubsystemCapabilityCommandResponse.toolCount);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
 export function serializePromptItem(writer: SerializationWriter, promptItem: Partial<PromptItem> | undefined | null = {}) : void {
     if (promptItem) {
         serializeAuditsInfo(writer, promptItem)
@@ -25623,6 +26224,7 @@ export function serializeQueryAppAgentConfigCommandResponse(writer: Serializatio
         writer.writeCollectionOfPrimitiveValues<string>("quickInputs", queryAppAgentConfigCommandResponse.quickInputs);
         writer.writeCollectionOfPrimitiveValues<Guid>("skills", queryAppAgentConfigCommandResponse.skills);
         writer.writeNumberValue("status", queryAppAgentConfigCommandResponse.status);
+        writer.writeCollectionOfObjectValues<AppAgentSubsystemToolBinding>("subsystemTools", queryAppAgentConfigCommandResponse.subsystemTools, serializeAppAgentSubsystemToolBinding);
         writer.writeCollectionOfPrimitiveValues<Guid>("teamAgentIds", queryAppAgentConfigCommandResponse.teamAgentIds);
         writer.writeCollectionOfObjectValues<AppTeamAgentOption>("teamAgents", queryAppAgentConfigCommandResponse.teamAgents, serializeAppTeamAgentOption);
         writer.writeStringValue("teamId", queryAppAgentConfigCommandResponse.teamId);
@@ -27155,7 +27757,8 @@ export function serializeQuerySubsysAppsCommandResponseItem(writer: Serializatio
         writer.writeNumberValue("authorizedTeamCount", querySubsysAppsCommandResponseItem.authorizedTeamCount);
         writer.writeCollectionOfObjectValues<AuthorizedTeamItem>("authorizedTeams", querySubsysAppsCommandResponseItem.authorizedTeams, serializeAuthorizedTeamItem);
         writer.writeStringValue("avatarPath", querySubsysAppsCommandResponseItem.avatarPath);
-        writer.writeCollectionOfPrimitiveValues<string>("callbackUrls", querySubsysAppsCommandResponseItem.callbackUrls);
+        writer.writeStringValue("baseUrl", querySubsysAppsCommandResponseItem.baseUrl);
+        writer.writeBooleanValue("capabilityOnline", querySubsysAppsCommandResponseItem.capabilityOnline);
         writer.writeStringValue("description", querySubsysAppsCommandResponseItem.description);
         writer.writeGuidValue("id", querySubsysAppsCommandResponseItem.id);
         writer.writeStringValue("key", querySubsysAppsCommandResponseItem.key);
@@ -27163,7 +27766,9 @@ export function serializeQuerySubsysAppsCommandResponseItem(writer: Serializatio
         writer.writeStringValue("name", querySubsysAppsCommandResponseItem.name);
         writer.writeBooleanValue("online", querySubsysAppsCommandResponseItem.online);
         writer.writeNumberValue("onlineInstances", querySubsysAppsCommandResponseItem.onlineInstances);
+        writer.writeCollectionOfPrimitiveValues<string>("scopes", querySubsysAppsCommandResponseItem.scopes);
         writer.writeStringValue("secretMask", querySubsysAppsCommandResponseItem.secretMask);
+        writer.writeStringValue("ssoCallbackUrl", querySubsysAppsCommandResponseItem.ssoCallbackUrl);
         writer.writeEnumValue<AccessAppStatus>("status", querySubsysAppsCommandResponseItem.status);
         writer.writeEnumValue<SubsystemTeamScope>("teamScope", querySubsysAppsCommandResponseItem.teamScope);
     }
@@ -27197,7 +27802,6 @@ export function serializeQuerySubsystemSsoAccessCommand(writer: SerializationWri
     if (querySubsystemSsoAccessCommand) {
         writer.writeStringValue("contextUserId", querySubsystemSsoAccessCommand.contextUserId);
         writer.writeEnumValue<UserType>("contextUserType", querySubsystemSsoAccessCommand.contextUserType);
-        writer.writeStringValue("redirectUri", querySubsystemSsoAccessCommand.redirectUri);
         writer.writeStringValue("subsystemKey", querySubsystemSsoAccessCommand.subsystemKey);
     }
 }
@@ -27423,6 +28027,45 @@ export function serializeQueryTeamResourceKeysCommandResponse(writer: Serializat
 export function serializeQueryTeamsCommandResponse(writer: SerializationWriter, queryTeamsCommandResponse: Partial<QueryTeamsCommandResponse> | undefined | null = {}) : void {
     if (queryTeamsCommandResponse) {
         writer.writeCollectionOfObjectValues<TeamItem>("items", queryTeamsCommandResponse.items, serializeTeamItem);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeQueryTeamSubsystemCapabilitiesCommandResponse(writer: SerializationWriter, queryTeamSubsystemCapabilitiesCommandResponse: Partial<QueryTeamSubsystemCapabilitiesCommandResponse> | undefined | null = {}) : void {
+    if (queryTeamSubsystemCapabilitiesCommandResponse) {
+        writer.writeCollectionOfObjectValues<QueryTeamSubsystemCapabilitiesCommandResponseItem>("items", queryTeamSubsystemCapabilitiesCommandResponse.items, serializeQueryTeamSubsystemCapabilitiesCommandResponseItem);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeQueryTeamSubsystemCapabilitiesCommandResponseItem(writer: SerializationWriter, queryTeamSubsystemCapabilitiesCommandResponseItem: Partial<QueryTeamSubsystemCapabilitiesCommandResponseItem> | undefined | null = {}) : void {
+    if (queryTeamSubsystemCapabilitiesCommandResponseItem) {
+        writer.writeNumberValue("capabilityCount", queryTeamSubsystemCapabilitiesCommandResponseItem.capabilityCount);
+        writer.writeStringValue("description", queryTeamSubsystemCapabilitiesCommandResponseItem.description);
+        writer.writeStringValue("error", queryTeamSubsystemCapabilitiesCommandResponseItem.errorEscaped);
+        writer.writeStringValue("key", queryTeamSubsystemCapabilitiesCommandResponseItem.key);
+        writer.writeStringValue("name", queryTeamSubsystemCapabilitiesCommandResponseItem.name);
+        writer.writeBooleanValue("online", queryTeamSubsystemCapabilitiesCommandResponseItem.online);
+        writer.writeGuidValue("subsystemId", queryTeamSubsystemCapabilitiesCommandResponseItem.subsystemId);
+        writer.writeNumberValue("toolCount", queryTeamSubsystemCapabilitiesCommandResponseItem.toolCount);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeQueryTeamSubsystemCapabilityCommandResponse(writer: SerializationWriter, queryTeamSubsystemCapabilityCommandResponse: Partial<QueryTeamSubsystemCapabilityCommandResponse> | undefined | null = {}) : void {
+    if (queryTeamSubsystemCapabilityCommandResponse) {
+        writer.writeObjectValue<SubsystemCapabilityCatalog>("catalog", queryTeamSubsystemCapabilityCommandResponse.catalog, serializeSubsystemCapabilityCatalog);
+        writer.writeStringValue("error", queryTeamSubsystemCapabilityCommandResponse.errorEscaped);
+        writer.writeBooleanValue("online", queryTeamSubsystemCapabilityCommandResponse.online);
     }
 }
 /**
@@ -28047,6 +28690,24 @@ export function serializeReviewPublicationCommand(writer: SerializationWriter, r
  * @param writer Serialization writer to use to serialize this model
  */
 // @ts-ignore
+export function serializeRunAgentInput(writer: SerializationWriter, runAgentInput: Partial<RunAgentInput> | undefined | null = {}) : void {
+    if (runAgentInput) {
+        writer.writeCollectionOfObjectValues<AGUIContext>("context", runAgentInput.context, serializeAGUIContext);
+        writer.writeObjectValue("forwardedProps", runAgentInput.forwardedProps);
+        writer.writeCollectionOfObjectValues<AGUIMessage>("messages", runAgentInput.messages, serializeAGUIMessage);
+        writer.writeStringValue("parentRunId", runAgentInput.parentRunId);
+        writer.writeCollectionOfObjectValues<AGUIResume>("resume", runAgentInput.resume, serializeAGUIResume);
+        writer.writeStringValue("runId", runAgentInput.runId);
+        writer.writeObjectValue("state", runAgentInput.state);
+        writer.writeStringValue("threadId", runAgentInput.threadId);
+        writer.writeCollectionOfObjectValues<AGUITool>("tools", runAgentInput.tools, serializeAGUITool);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
 export function serializeRunPluginCommand(writer: SerializationWriter, runPluginCommand: Partial<RunPluginCommand> | undefined | null = {}) : void {
     if (runPluginCommand) {
         writer.writeStringValue("configJson", runPluginCommand.configJson);
@@ -28114,6 +28775,7 @@ export function serializeSaveAppAgentConfigCommand(writer: SerializationWriter, 
         writer.writeCollectionOfPrimitiveValues<number>("prompts", saveAppAgentConfigCommand.prompts);
         writer.writeCollectionOfPrimitiveValues<string>("quickInputs", saveAppAgentConfigCommand.quickInputs);
         writer.writeCollectionOfPrimitiveValues<Guid>("skills", saveAppAgentConfigCommand.skills);
+        writer.writeCollectionOfObjectValues<AppAgentSubsystemToolBinding>("subsystemTools", saveAppAgentConfigCommand.subsystemTools, serializeAppAgentSubsystemToolBinding);
         writer.writeCollectionOfPrimitiveValues<Guid>("teamAgentIds", saveAppAgentConfigCommand.teamAgentIds);
         writer.writeCollectionOfPrimitiveValues<string>("wikiIds", saveAppAgentConfigCommand.wikiIds);
         writer.writeCollectionOfPrimitiveValues<Guid>("workflowApps", saveAppAgentConfigCommand.workflowApps);
@@ -28657,6 +29319,54 @@ export function serializeSubstituteVariableCommandResponse(writer: Serialization
  * @param writer Serialization writer to use to serialize this model
  */
 // @ts-ignore
+export function serializeSubsystemCapability(writer: SerializationWriter, subsystemCapability: Partial<SubsystemCapability> | undefined | null = {}) : void {
+    if (subsystemCapability) {
+        writer.writeStringValue("description", subsystemCapability.description);
+        writer.writeStringValue("id", subsystemCapability.id);
+        writer.writeStringValue("name", subsystemCapability.name);
+        writer.writeCollectionOfObjectValues<SubsystemCapabilityTool>("tools", subsystemCapability.tools, serializeSubsystemCapabilityTool);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeSubsystemCapabilityCatalog(writer: SerializationWriter, subsystemCapabilityCatalog: Partial<SubsystemCapabilityCatalog> | undefined | null = {}) : void {
+    if (subsystemCapabilityCatalog) {
+        writer.writeCollectionOfObjectValues<SubsystemCapability>("capabilities", subsystemCapabilityCatalog.capabilities, serializeSubsystemCapability);
+        writer.writeObjectValue<SubsystemCapabilityHeader>("subsystem", subsystemCapabilityCatalog.subsystem, serializeSubsystemCapabilityHeader);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeSubsystemCapabilityHeader(writer: SerializationWriter, subsystemCapabilityHeader: Partial<SubsystemCapabilityHeader> | undefined | null = {}) : void {
+    if (subsystemCapabilityHeader) {
+        writer.writeStringValue("description", subsystemCapabilityHeader.description);
+        writer.writeStringValue("name", subsystemCapabilityHeader.name);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeSubsystemCapabilityTool(writer: SerializationWriter, subsystemCapabilityTool: Partial<SubsystemCapabilityTool> | undefined | null = {}) : void {
+    if (subsystemCapabilityTool) {
+        writer.writeStringValue("description", subsystemCapabilityTool.description);
+        writer.writeStringValue("inputSchema", subsystemCapabilityTool.inputSchema);
+        writer.writeStringValue("name", subsystemCapabilityTool.name);
+        writer.writeStringValue("title", subsystemCapabilityTool.title);
+    }
+}
+/**
+ * Serializes information the current object
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
 export function serializeSubsystemOrgGrantInfoItem(writer: SerializationWriter, subsystemOrgGrantInfoItem: Partial<SubsystemOrgGrantInfoItem> | undefined | null = {}) : void {
     if (subsystemOrgGrantInfoItem) {
         writer.writeNumberValue("orgRoleId", subsystemOrgGrantInfoItem.orgRoleId);
@@ -28685,7 +29395,6 @@ export function serializeSubsystemSsoAuthorizeCommand(writer: SerializationWrite
     if (subsystemSsoAuthorizeCommand) {
         writer.writeStringValue("contextUserId", subsystemSsoAuthorizeCommand.contextUserId);
         writer.writeEnumValue<UserType>("contextUserType", subsystemSsoAuthorizeCommand.contextUserType);
-        writer.writeStringValue("redirectUri", subsystemSsoAuthorizeCommand.redirectUri);
         writer.writeStringValue("state", subsystemSsoAuthorizeCommand.state);
         writer.writeStringValue("subsystemKey", subsystemSsoAuthorizeCommand.subsystemKey);
     }
@@ -29694,10 +30403,11 @@ export function serializeUpdateSkillCommand(writer: SerializationWriter, updateS
 export function serializeUpdateSubsysAppCommand(writer: SerializationWriter, updateSubsysAppCommand: Partial<UpdateSubsysAppCommand> | undefined | null = {}) : void {
     if (updateSubsysAppCommand) {
         writer.writeStringValue("avatarPath", updateSubsysAppCommand.avatarPath);
-        writer.writeCollectionOfPrimitiveValues<string>("callbackUrls", updateSubsysAppCommand.callbackUrls);
+        writer.writeStringValue("baseUrl", updateSubsysAppCommand.baseUrl);
         writer.writeStringValue("description", updateSubsysAppCommand.description);
         writer.writeGuidValue("id", updateSubsysAppCommand.id);
         writer.writeStringValue("name", updateSubsysAppCommand.name);
+        writer.writeCollectionOfPrimitiveValues<string>("scopes", updateSubsysAppCommand.scopes);
         writer.writeEnumValue<AccessAppStatus>("status", updateSubsysAppCommand.status);
         writer.writeCollectionOfPrimitiveValues<number>("teamIds", updateSubsysAppCommand.teamIds);
         writer.writeEnumValue<SubsystemTeamScope>("teamScope", updateSubsysAppCommand.teamScope);
@@ -30755,6 +31465,74 @@ export interface SubstituteVariableCommandResponse extends Parsable {
     content?: string | null;
 }
 /**
+ * 子系统能力（一组相关 MCP 工具的语义分组）.
+ */
+export interface SubsystemCapability extends Parsable {
+    /**
+     * 能力描述.
+     */
+    description?: string | null;
+    /**
+     * 能力 id（子系统内唯一，如 telemetry）.
+     */
+    id?: string | null;
+    /**
+     * 能力名称.
+     */
+    name?: string | null;
+    /**
+     * 能力提供的工具列表.
+     */
+    tools?: SubsystemCapabilityTool[] | null;
+}
+/**
+ * 子系统开放面能力清单协议模型（GET {BaseUrl}/api/open/capabilities）：子系统固定暴露的对外能力声明，MoAI 经能力探测代理拉取（mesh token 鉴权，5 分钟缓存），团队应用编辑器「子系统能力」下拉与运行时工具装配共用本模型.
+ */
+export interface SubsystemCapabilityCatalog extends Parsable {
+    /**
+     * 能力清单.
+     */
+    capabilities?: SubsystemCapability[] | null;
+    /**
+     * 子系统自述.
+     */
+    subsystem?: SubsystemCapabilityHeader | null;
+}
+/**
+ * 子系统自述头.
+ */
+export interface SubsystemCapabilityHeader extends Parsable {
+    /**
+     * 子系统描述.
+     */
+    description?: string | null;
+    /**
+     * 子系统名称.
+     */
+    name?: string | null;
+}
+/**
+ * 子系统能力工具（= 子系统开放面 MCP endpoint 的一个 MCP tool）.
+ */
+export interface SubsystemCapabilityTool extends Parsable {
+    /**
+     * 工具描述.
+     */
+    description?: string | null;
+    /**
+     * 入参 JSON Schema 文本（可选，缺省=无参）.
+     */
+    inputSchema?: string | null;
+    /**
+     * 工具名（MCP tool name，子系统内唯一）.
+     */
+    name?: string | null;
+    /**
+     * 工具标题.
+     */
+    title?: string | null;
+}
+/**
  * 子系统组织授权记录项（回显用，含角色信息）.
  */
 export interface SubsystemOrgGrantInfoItem extends Parsable {
@@ -30800,10 +31578,6 @@ export interface SubsystemSsoAuthorizeCommand extends Parsable {
      * 通过上下文自动配置用户了偶像，前端不需要传递.
      */
     contextUserType?: UserType | null;
-    /**
-     * 本次回跳使用的回调地址（子系统多入口：测试/生产等），可选；传入时须在子系统注册的回调地址列表内（精确匹配），缺省使用注册列表第一个.
-     */
-    redirectUri?: string | null;
     /**
      * 子系统自定义透传参数（防 CSRF 等），原样追加到回调地址，可选.
      */
@@ -32617,9 +33391,9 @@ export interface UpdateSubsysAppCommand extends Parsable {
      */
     avatarPath?: string | null;
     /**
-     * 委托 SSO 登录回调地址列表（子系统侧完整 URL，最多 10 个），整体覆盖（仅子系统行生效）.
+     * 子系统基地址（如 https://bi.example.com，仅子系统行生效）：委托 SSO 回调固定为 基地址+/sso/callback；空=不修改，非空=覆盖.
      */
-    callbackUrls?: string[] | null;
+    baseUrl?: string | null;
     /**
      * 描述，可选.
      */
@@ -32632,6 +33406,10 @@ export interface UpdateSubsysAppCommand extends Parsable {
      * 接入名称.
      */
     name?: string | null;
+    /**
+     * 服务间调用范围（mesh token scope 目录，见 SubsystemScopes）；null=保持不变，空数组=全量放行.
+     */
+    scopes?: string[] | null;
     /**
      * 状态：enabled=启用 disabled=停用.
      */

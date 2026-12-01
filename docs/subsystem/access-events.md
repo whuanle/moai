@@ -211,7 +211,7 @@ local-dev/subsys-event-e2e.mjs        30 断言（建连/用户/组织/团队/�
 
 | 事件 | 触发 | data | 客户端反应 |
 |---|---|---|---|
-| `subsys.access_app.updated` | 名称/简介/头像/SSO 回调地址变更 | `{ fields: ["name","description","avatar","callbackUrls"] }` | 刷新自身信息；回调变更时重载 SSO 配置 |
+| `subsys.access_app.updated` | 名称/简介/头像/子系统地址（基地址）变更 | `{ fields: ["name","description","avatar","baseUrl"] }`（2026-11-30 前为 `callbackUrls`） | 刷新自身信息；基地址变更时重载 SSO 回跳配置 |
 | `subsys.access_app.status_changed` | 启用/停用 | `{ status: "enabled" }` / `{ status: "disabled" }` | 停用：立即停止业务并断开连接 |
 | `subsys.access_app.grants_changed` | 团队范围/授权团队/组织授权变更 | `{ changed, teamScope?, teamIds?, orgRoleIds? }`；数组 ≤50，超限给 `teamCount/orgRoleCount + truncated` | 可直接用关联 ID 更新本地授权；超限/缺失时调 `GET /api/subsys/grants` |
 | `subsys.access_app.secret_reset` | 密钥重置 | `{}` | 立即用新密钥重新换 token；旧连接重连 |

@@ -137,12 +137,13 @@ describe('AccessAppsPanel（子系统与应用接入合并列表）', () => {
     fireEvent.click(await screen.findByRole('button', { name: /新\s*建接入/ }))
 
     fireEvent.change(await screen.findByPlaceholderText('如 report，创建后不可修改'), { target: { value: 'report2' } })
+    fireEvent.change(await screen.findByPlaceholderText('如 https://report.example.com'), { target: { value: 'https://report2.local' } })
     fireEvent.change(await screen.findByPlaceholderText('请输入接入名称'), { target: { value: '新报表' } })
     fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }))
 
     await waitFor(() =>
       expect(createSubsysApp).toHaveBeenCalledWith(
-        expect.objectContaining({ appType: 'subsystem', key: 'report2', name: '新报表' }),
+        expect.objectContaining({ appType: 'subsystem', key: 'report2', name: '新报表', baseUrl: 'https://report2.local' }),
       ),
     )
     expect(await screen.findByText('SubSecretOnce')).toBeTruthy()
@@ -163,7 +164,8 @@ describe('AccessAppsPanel（子系统与应用接入合并列表）', () => {
         authorizedTeams: [{ teamId: 2, teamName: '运营团队' }],
         online: false,
         onlineInstances: 0,
-        callbackUrls: ['https://bi.local/cb'],
+        baseUrl: 'https://bi.local',
+        ssoCallbackUrl: 'https://bi.local/sso/callback',
         createTime: '2026-10-02T00:00:00Z',
         createUserName: 'admin',
       },
@@ -201,7 +203,7 @@ describe('AccessAppsPanel（子系统与应用接入合并列表）', () => {
     await waitFor(() =>
       expect(updateSubsysApp).toHaveBeenCalledWith(
         'app-1',
-        expect.objectContaining({ status: 'enabled', teamScope: undefined, callbackUrls: undefined }),
+        expect.objectContaining({ status: 'enabled', teamScope: undefined, baseUrl: undefined }),
       ),
     )
   })

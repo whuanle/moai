@@ -75,6 +75,11 @@ public sealed class AppAgentBuildContext
     public IReadOnlyList<Guid> AgentAppIds { get; init; } = [];
 
     /// <summary>
+    /// 绑定的子系统能力工具（元素指向子系统开放面 MCP 工具，由 SubsystemAppToolProvider 装配）.
+    /// </summary>
+    public IReadOnlyList<MoAI.App.Models.AppAgentSubsystemToolBinding> SubsystemTools { get; init; } = [];
+
+    /// <summary>
     /// 绑定的技能 id.
     /// </summary>
     public IReadOnlyList<Guid> SkillIds { get; init; } = [];

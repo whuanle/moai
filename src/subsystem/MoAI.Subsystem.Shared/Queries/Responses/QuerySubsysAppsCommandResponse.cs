@@ -95,9 +95,24 @@ public class QuerySubsysAppsCommandResponseItem : AuditsInfo
     public int OnlineInstances { get; init; }
 
     /// <summary>
-    /// 委托 SSO 登录回调地址列表（仅子系统行，空列表=未开放登录接入）.
+    /// 子系统基地址（origin，仅子系统行；存量行回退解析 callback_urls 首项），空串=未开放登录接入.
     /// </summary>
-    public IReadOnlyList<string> CallbackUrls { get; init; } = [];
+    public string BaseUrl { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 服务间调用范围（mesh token scope 目录）；空数组=全量放行.
+    /// </summary>
+    public IReadOnlyList<string> Scopes { get; init; } = [];
+
+    /// <summary>
+    /// 开放面能力探针：子系统是否在线（探测缓存，仅子系统行；null=未探测/不适用）.
+    /// </summary>
+    public bool? CapabilityOnline { get; init; }
+
+    /// <summary>
+    /// 委托 SSO 固定回调地址（基地址+/sso/callback，服务端拼接；仅子系统行，未配置为空串）.
+    /// </summary>
+    public string SsoCallbackUrl { get; init; } = string.Empty;
 }
 
 /// <summary>

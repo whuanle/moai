@@ -11,7 +11,6 @@ import { type BaseRequestBuilder, type Parsable, type ParsableFactory, type Requ
  */
 export interface AvailableRequestBuilder extends BaseRequestBuilder<AvailableRequestBuilder> {
     /**
-     * 查询当前用户可进入的子系统列表（登录用户，用户面门户）：仅返回启用中、已开放委托登录，且经「团队范围 ∪ 组织授权」判定放通的子系统，与 SSO 预检/签发同口径.
      * @param requestConfiguration Configuration for the request such as headers, query parameters, and middleware options.
      * @returns {Promise<QueryMySubsystemsCommandResponse>}
      * @throws {BusinessValidationResult} error when the service returns a 400 status code
@@ -22,7 +21,6 @@ export interface AvailableRequestBuilder extends BaseRequestBuilder<AvailableReq
      */
      get(requestConfiguration?: RequestConfiguration<object> | undefined) : Promise<QueryMySubsystemsCommandResponse | undefined>;
     /**
-     * 查询当前用户可进入的子系统列表（登录用户，用户面门户）：仅返回启用中、已开放委托登录，且经「团队范围 ∪ 组织授权」判定放通的子系统，与 SSO 预检/签发同口径.
      * @param requestConfiguration Configuration for the request such as headers, query parameters, and middleware options.
      * @returns {RequestInformation}
      */

@@ -2,10 +2,12 @@
 #pragma warning disable CS0618
 using Microsoft.Kiota.Abstractions.Extensions;
 using Microsoft.Kiota.Abstractions;
+using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Ai;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Events;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Grants;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Heartbeat;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Info;
+using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Mesh;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Sso;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Token;
@@ -21,6 +23,11 @@ namespace MoAI.Subsystem.Client.ApiSdk.Api.Subsys
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class SubsysRequestBuilder : BaseRequestBuilder
     {
+        /// <summary>The ai property</summary>
+        public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Ai.AiRequestBuilder Ai
+        {
+            get => new global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Ai.AiRequestBuilder(PathParameters, RequestAdapter);
+        }
         /// <summary>The events property</summary>
         public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Events.EventsRequestBuilder Events
         {
@@ -40,6 +47,11 @@ namespace MoAI.Subsystem.Client.ApiSdk.Api.Subsys
         public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Info.InfoRequestBuilder Info
         {
             get => new global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Info.InfoRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The mesh property</summary>
+        public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Mesh.MeshRequestBuilder Mesh
+        {
+            get => new global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Mesh.MeshRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The sso property</summary>
         public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.Sso.SsoRequestBuilder Sso

@@ -17,11 +17,6 @@ public class QuerySubsystemSsoAccessCommand : IUserIdContext, IRequest<QuerySubs
     /// </summary>
     public string SubsystemKey { get; init; } = default!;
 
-    /// <summary>
-    /// 本次计划回跳的回调地址（子系统多入口），可选；传入时须在注册列表内.
-    /// </summary>
-    public string? RedirectUri { get; init; }
-
     /// <inheritdoc/>
     public long ContextUserId { get; init; }
 
@@ -32,6 +27,5 @@ public class QuerySubsystemSsoAccessCommand : IUserIdContext, IRequest<QuerySubs
     public static void Validate(AbstractValidator<QuerySubsystemSsoAccessCommand> validate)
     {
         validate.RuleFor(x => x.SubsystemKey).NotEmpty().WithMessage("子系统标识不能为空.").MaximumLength(40).WithMessage("子系统标识最长 40 字符.");
-        validate.RuleFor(x => x.RedirectUri).MaximumLength(255).WithMessage("回调地址最长 255 字符.");
     }
 }

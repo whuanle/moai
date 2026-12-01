@@ -25,6 +25,12 @@ import { getSkillOptions, type SkillOption } from '@/api/skills'
 import { getPromptMarketList, getTeamPrompts, type PromptItem } from '@/api/prompt'
 import { getWikis, type WikiItem } from '@/api/wiki'
 import { getKnowledgeGraphs, type KnowledgeGraphItem } from '@/api/knowledgeGraph'
+import {
+  getTeamSubsystemCapabilities,
+  getTeamSubsystemCapability,
+  type SubsystemCapabilityToolItem,
+  type TeamSubsystemCapabilityItem,
+} from '@/api/subsystem'
 import { resolveStorageUrl } from '@/utils/storage'
 import { parseCpuMillicores, parseMemoryBytes } from '@/utils/sandboxQuantity'
 import { MAX_RULES_PER_POLICY, isValidRulePorts, parseNetworkTarget } from '@/utils/sandboxNetwork'
@@ -268,6 +274,10 @@ export function AppConfigSection({ teamId, appId, detail, loading, canManage, co
   const [teamAgentOptions, setTeamAgentOptions] = useState<TeamAgentListItem[]>([])
   // 配置回显的智能体选项（含弱依赖声明）：绑定缺失提示「一键添加」的数据源
   const [teamAgentEchoOptions, setTeamAgentEchoOptions] = useState<AppAgentConfig['teamAgents']>([])
+  // 子系统能力绑定（app_agent_config.subsystem_tools）：概览 + 逐子系统能力清单（探测缓存），值为「子系统id|能力id|工具名」复合键
+  const [subsystemOptions, setSubsystemOptions] = useState<TeamSubsystemCapabilityItem[]>([])
+  const [subsystemToolDetails, setSubsystemToolDetails] = useState<Record<string, { online: boolean; tools: Array<{ subsystemId: string; capabilityId: string; tool: SubsystemCapabilityToolItem }> }>>({})
+  const [subsystemToolIds, setSubsystemToolIds] = useState<string[]>([])
   const [pluginOptions, setPluginOptions] = useState<TeamPluginItemType[]>([])
   const [skillOptions, setSkillOptions] = useState<SkillOption[]>([])
   const [promptOptions, setPromptOptions] = useState<PromptItem[]>([])
@@ -326,6 +336,9 @@ export function AppConfigSection({ teamId, appId, detail, loading, canManage, co
         setPluginIds(config.plugins ?? [])
         setWorkflowAppIds(config.workflowApps ?? [])
         setAgentAppIds(config.agentApps ?? [])
+        setSubsystemToolIds((config.subsystemTools ?? [])
+          .filter((b) => b.subsystemId && b.capabilityId && b.tool)
+          .map((b) => `${b.subsystemId}|${b.capabilityId}|${b.tool}`))
         setSkillIds(config.skills ?? [])
         setPromptIds(config.prompts ?? [])
         const settings = config.executionSettings ?? {}
@@ -441,6 +454,8 @@ export function AppConfigSection({ teamId, appId, detail, loading, canManage, co
         (apps.items ?? []).filter((item) => item.appType === 'agent' && item.publishStatus === 1 && item.appId),
       )
       setTeamAgentOptions((teamAgents.items ?? []).filter((item) => item.id && item.enabled !== false))
+      // 子系统能力绑定候选独立加载：辅助能力，失败不影响其余资源选项（探测缓存 5 分钟）
+      void loadSubsystemCapabilities(teamId)
     } catch {
       // 错误已由全局请求中间件统一提示
     } finally {
@@ -452,6 +467,33 @@ export function AppConfigSection({ teamId, appId, detail, loading, canManage, co
     if (!isAgent) return
     void loadOptions()
   }, [isAgent, loadOptions])
+
+  /** 子系统能力绑定候选：概览 + 逐子系统能力清单（离线子系统工具为空；失败静默降级为空选项） */
+  const loadSubsystemCapabilities = useCallback(async (currentTeamId: number) => {
+    if (!Number.isFinite(currentTeamId) || currentTeamId <= 0) return
+    try {
+      const subsystems = await getTeamSubsystemCapabilities(currentTeamId)
+      setSubsystemOptions(subsystems)
+      const detailEntries = await Promise.all(subsystems.map(async (item) => {
+        const id = String(item.subsystemId ?? '')
+        if (!id) return [id, { online: false, tools: [] }] as const
+        try {
+          const detail = await getTeamSubsystemCapability(currentTeamId, id)
+          const tools = (detail.catalog?.capabilities ?? []).flatMap((cap) => (cap.tools ?? []).map((tool) => ({
+            subsystemId: id,
+            capabilityId: String(cap.id ?? ''),
+            tool,
+          })))
+          return [id, { online: detail.online === true, tools }] as const
+        } catch {
+          return [id, { online: false, tools: [] }] as const
+        }
+      }))
+      setSubsystemToolDetails(Object.fromEntries(detailEntries))
+    } catch {
+      // 子系统能力加载失败不影响其余配置项（下拉显示为空）
+    }
+  }, [])
 
   /** 启用沙箱时校验存活时间 / CPU / 内存不得超出系统上限（后端保存时会再次强校验） */
   const validateSandboxLimits = (): boolean => {
@@ -675,6 +717,12 @@ export function AppConfigSection({ teamId, appId, detail, loading, canManage, co
         plugins: pluginIds,
         workflowApps: workflowAppIds,
         agentApps: agentAppIds,
+        subsystemTools: subsystemToolIds
+          .map((key) => {
+            const [subsystemId, capabilityId, tool] = key.split('|')
+            return { subsystemId: subsystemId ?? '', capabilityId: capabilityId ?? '', tool: tool ?? '' }
+          })
+          .filter((b) => b.subsystemId && b.capabilityId && b.tool),
         // 外部应用不支持技能：固定空列表（后端强校验拒绝非空）
         skills: isExternal ? [] : skillIds,
         prompts: promptIds,
@@ -709,6 +757,33 @@ export function AppConfigSection({ teamId, appId, detail, loading, canManage, co
       setPublishing(false)
     }
   }
+
+  // 子系统能力下拉：按子系统分组（组标题含在线状态），选项值「子系统id|能力id|工具名」；离线子系统组保留但禁用其选项
+  const subsystemSelectOptions = subsystemOptions.map((subsystem) => {
+    const id = String(subsystem.subsystemId ?? '')
+    const detail = subsystemToolDetails[id]
+    const online = detail ? detail.online : subsystem.online === true
+    return {
+      id,
+      name: subsystem.name || subsystem.key || id,
+      online,
+      error: subsystem.error ?? null,
+      options: (detail?.tools ?? []).map((entry) => {
+        const value = `${entry.subsystemId}|${entry.capabilityId}|${entry.tool.name ?? ''}`
+        const label = entry.tool.title || entry.tool.name || '-'
+        return {
+          value,
+          title: `${subsystem.name ?? ''} ${label}`,
+          disabled: !online,
+          label: (
+            <Tooltip title={entry.tool.description || undefined}>
+              <span>{label}</span>
+            </Tooltip>
+          ),
+        }
+      }),
+    }
+  })
 
   /** 插件选项统一渲染：头像（存储路径解析，无头像回退标题首字母）+ 标题；title 字符串供搜索过滤 */
   const renderPluginOption = (item: TeamPluginItemType): { value: string; label: ReactNode; title: string } => {
@@ -1652,6 +1727,34 @@ export function AppConfigSection({ teamId, appId, detail, loading, canManage, co
                             onChange={setGraphIds}
                             options={graphSelectOptions}
                             notFoundContent={optionsLoading ? <Spin size="small" /> : t('appManage.graphsEmpty')}
+                          />
+                        </Form.Item>
+                        <Form.Item label={t('appManage.sectionSubsystemTools')} extra={t('appManage.subsystemToolsHint')}>
+                          <Select
+                            mode="multiple"
+                            allowClear
+                            showSearch
+                            optionFilterProp="title"
+                            style={{ width: '100%' }}
+                            placeholder={t('appManage.subsystemToolsPlaceholder')}
+                            loading={optionsLoading}
+                            value={subsystemToolIds}
+                            onChange={setSubsystemToolIds}
+                            options={subsystemSelectOptions
+                              .filter((group) => group.options.length > 0)
+                              .map((group) => ({
+                                label: (
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: spacing.sm }}>
+                                    <span>{group.name}</span>
+                                    <Tag color={group.online ? 'success' : 'error'} style={{ marginInlineEnd: 0 }}>
+                                      {group.online ? t('appManage.subsystemOnline') : t('appManage.subsystemOffline')}
+                                    </Tag>
+                                  </span>
+                                ),
+                                title: group.name,
+                                options: group.options,
+                              }))}
+                            notFoundContent={optionsLoading ? <Spin size="small" /> : t('appManage.subsystemToolsEmpty')}
                           />
                         </Form.Item>
                         <AutoPassList

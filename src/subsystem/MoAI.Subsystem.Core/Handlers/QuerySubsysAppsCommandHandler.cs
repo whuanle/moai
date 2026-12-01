@@ -19,6 +19,7 @@ public class QuerySubsysAppsCommandHandler : IRequestHandler<QuerySubsysAppsComm
     private readonly DatabaseContext _databaseContext;
     private readonly ISubsystemOnlineService _onlineService;
     private readonly IUserInfoFillService _userInfoFillService;
+    private readonly SubsystemCapabilityProbe _capabilityProbe;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="QuerySubsysAppsCommandHandler"/> class.
@@ -26,11 +27,13 @@ public class QuerySubsysAppsCommandHandler : IRequestHandler<QuerySubsysAppsComm
     /// <param name="databaseContext">数据库上下文.</param>
     /// <param name="onlineService">在线在场服务.</param>
     /// <param name="userInfoFillService">用户信息填充服务.</param>
-    public QuerySubsysAppsCommandHandler(DatabaseContext databaseContext, ISubsystemOnlineService onlineService, IUserInfoFillService userInfoFillService)
+    /// <param name="capabilityProbe">子系统能力探测代理.</param>
+    public QuerySubsysAppsCommandHandler(DatabaseContext databaseContext, ISubsystemOnlineService onlineService, IUserInfoFillService userInfoFillService, SubsystemCapabilityProbe capabilityProbe)
     {
         _databaseContext = databaseContext;
         _onlineService = onlineService;
         _userInfoFillService = userInfoFillService;
+        _capabilityProbe = capabilityProbe;
     }
 
     /// <inheritdoc/>
@@ -84,10 +87,23 @@ public class QuerySubsysAppsCommandHandler : IRequestHandler<QuerySubsysAppsComm
         var onlineTasks = apps.Select(x => _onlineService.GetOnlineInstanceCountAsync(x.Id));
         var onlineCounts = await Task.WhenAll(onlineTasks);
 
+        // 能力探针状态只读缓存（列表路径不发真实探测，避免不可达基地址拖慢列表；
+        // 显式探测走 GET /api/subsystem/{id}/capability-probe 与团队面能力查询，均带缓存）
+        var capabilityOnlineByApp = new Dictionary<Guid, bool?>();
+        foreach (var app in apps)
+        {
+            var isSubsystem = app.AppType == AccessAppType.Subsystem;
+            var effectiveBaseUrl = isSubsystem ? SubsystemBaseUrl.GetEffective(app.BaseUrl, app.CallbackUrls) : string.Empty;
+            capabilityOnlineByApp[app.Id] = isSubsystem && effectiveBaseUrl.Length > 0
+                ? _capabilityProbe.GetCached(app.Id)?.Online
+                : null;
+        }
+
         var items = apps.Select((x, index) =>
         {
             var auths = authsByApp.GetValueOrDefault(x.Id) ?? [];
             var isSubsystem = x.AppType == AccessAppType.Subsystem;
+            var effectiveBaseUrl = isSubsystem ? SubsystemBaseUrl.GetEffective(x.BaseUrl, x.CallbackUrls) : string.Empty;
             return new QuerySubsysAppsCommandResponseItem
             {
                 Id = x.Id,
@@ -121,7 +137,10 @@ public class QuerySubsysAppsCommandHandler : IRequestHandler<QuerySubsysAppsComm
                     : [],
                 Online = onlineCounts[index] > 0,
                 OnlineInstances = onlineCounts[index],
-                CallbackUrls = SubsystemCallbacks.Parse(x.CallbackUrls),
+                BaseUrl = effectiveBaseUrl,
+                Scopes = SubsystemScopes.Parse(x.Scopes).ToList(),
+                CapabilityOnline = capabilityOnlineByApp.GetValueOrDefault(x.Id),
+                SsoCallbackUrl = effectiveBaseUrl.Length > 0 ? SubsystemBaseUrl.BuildCallbackUrl(effectiveBaseUrl) : string.Empty,
                 CreateTime = x.CreateTime,
                 CreateUserId = (int)x.CreateUserId,
                 UpdateTime = x.UpdateTime,
@@ -137,6 +156,52 @@ public class QuerySubsysAppsCommandHandler : IRequestHandler<QuerySubsysAppsComm
 /// <summary>
 /// <inheritdoc cref="QuerySubsysAppInfoCommand"/>
 /// </summary>
+/// <summary>
+/// 管理端显式能力探针（root）：对单个子系统开放面发起真实探测（结果带缓存），供列表「能力」列手动刷新.
+/// </summary>
+public class ProbeSubsystemCapabilityCommandHandler : IRequestHandler<ProbeSubsystemCapabilityCommand, ProbeSubsystemCapabilityCommandResponse>
+{
+    private readonly DatabaseContext _databaseContext;
+    private readonly SubsystemCapabilityProbe _capabilityProbe;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ProbeSubsystemCapabilityCommandHandler"/> class.
+    /// </summary>
+    /// <param name="databaseContext">数据库上下文.</param>
+    /// <param name="capabilityProbe">子系统能力探测代理.</param>
+    public ProbeSubsystemCapabilityCommandHandler(DatabaseContext databaseContext, SubsystemCapabilityProbe capabilityProbe)
+    {
+        _databaseContext = databaseContext;
+        _capabilityProbe = capabilityProbe;
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask<ProbeSubsystemCapabilityCommandResponse> Handle(ProbeSubsystemCapabilityCommand request, CancellationToken cancellationToken)
+    {
+        var app = await _databaseContext.AccessApps
+            .AsNoTracking()
+            .Where(x => x.Id == request.SubsysAppId && x.Level == AccessAppLevel.System && x.AppType == AccessAppType.Subsystem)
+            .Select(x => new { x.BaseUrl, x.CallbackUrls })
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new BusinessException("子系统不存在.") { StatusCode = 404 };
+
+        var effectiveBaseUrl = SubsystemBaseUrl.GetEffective(app.BaseUrl, app.CallbackUrls);
+        if (effectiveBaseUrl.Length == 0)
+        {
+            return new ProbeSubsystemCapabilityCommandResponse { Online = false, Error = "未配置基地址." };
+        }
+
+        var probe = await _capabilityProbe.ProbeAsync(request.SubsysAppId, effectiveBaseUrl, cancellationToken);
+        return new ProbeSubsystemCapabilityCommandResponse
+        {
+            Online = probe.Online,
+            Error = probe.Error,
+            CapabilityCount = probe.Catalog?.Capabilities.Count ?? 0,
+            ToolCount = probe.Catalog?.Capabilities.Sum(x => x.Tools.Count) ?? 0,
+        };
+    }
+}
+
 public class QuerySubsysAppInfoCommandHandler : IRequestHandler<QuerySubsysAppInfoCommand, QuerySubsysAppInfoCommandResponse>
 {
     private readonly DatabaseContext _databaseContext;
@@ -164,6 +229,9 @@ public class QuerySubsysAppInfoCommandHandler : IRequestHandler<QuerySubsysAppIn
         var authorizedTeamCount = await _databaseContext.SubsystemTeamAuths
             .CountAsync(x => x.SubsystemId == app.Id, cancellationToken);
         var onlineInstances = await _onlineService.GetOnlineInstanceCountAsync(app.Id);
+        var effectiveBaseUrl = app.AppType == AccessAppType.Subsystem
+            ? SubsystemBaseUrl.GetEffective(app.BaseUrl, app.CallbackUrls)
+            : string.Empty;
 
         return new QuerySubsysAppInfoCommandResponse
         {
@@ -174,7 +242,9 @@ public class QuerySubsysAppInfoCommandHandler : IRequestHandler<QuerySubsysAppIn
             Status = app.Status,
             TeamScope = app.TeamScope,
             AuthorizedTeamCount = authorizedTeamCount,
-            CallbackUrls = SubsystemCallbacks.Parse(app.CallbackUrls),
+            BaseUrl = effectiveBaseUrl,
+            Scopes = SubsystemScopes.Parse(app.Scopes).ToList(),
+            SsoCallbackUrl = effectiveBaseUrl.Length > 0 ? SubsystemBaseUrl.BuildCallbackUrl(effectiveBaseUrl) : string.Empty,
             Online = onlineInstances > 0,
             OnlineInstances = onlineInstances,
         };

@@ -84,8 +84,13 @@ internal partial class AccessAppConfiguration : IEntityTypeConfiguration<AccessA
             .HasComment("团队授权范围（仅子系统行，委托 SSO 门禁用）：0=全员可用 1=指定团队")
             .HasColumnName("team_scope");
         entity.Property(e => e.CallbackUrls)
-            .HasComment("委托 SSO 登录回调地址列表（JSON 字符串数组，仅子系统行使用，空数组=未开放登录接入）")
+            .HasComment("[已废弃] 委托 SSO 登录回调地址列表（JSON 字符串数组，历史多入口模型，空数组=未开放登录接入）")
             .HasColumnName("callback_urls");
+        entity.Property(e => e.BaseUrl)
+            .HasMaxLength(255)
+            .HasComment("子系统基地址（origin，仅子系统行）：委托 SSO 回调固定为 基地址+/sso/callback，服务能力(MCP)调用同源；空=未配置（存量回退 callback_urls 首项）")
+            .HasColumnName("base_url")
+            .HasDefaultValue(string.Empty);
         entity.Property(e => e.Name)
             .HasMaxLength(50)
             .HasComment("应用名称")
@@ -105,6 +110,11 @@ internal partial class AccessAppConfiguration : IEntityTypeConfiguration<AccessA
             .HasComment("接入头像 objectKey，空串=未设置")
             .HasColumnName("avatar_path")
             .HasDefaultValue(string.Empty);
+        entity.Property(e => e.Scopes)
+            .HasMaxLength(500)
+            .HasComment("服务间调用范围（JSON 字符串数组，scope 目录见 SubsystemScopes）；空数组=未配置=全量放行（存量行兼容）")
+            .HasColumnName("mesh_scopes")
+            .HasDefaultValue("[]");
 
         OnConfigurePartial(entity);
 

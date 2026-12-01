@@ -150,4 +150,10 @@ public partial class AppAgentConfigEntity : IFullAudited
     /// 已发布会话运行时按此解析智能体定义（发布后改团队智能体不影响线上）.
     /// </summary>
     public string TeamAgentDefs { get; set; } = default!;
+
+    /// <summary>
+    /// 绑定的子系统能力工具列表，JSON 数组文本，元素为对象 {subsystemId, capabilityId, tool}
+    /// （subsystemId=access_app.id，capability/tool 须在该子系统开放面能力清单内），空为&apos;[]&apos;.
+    /// </summary>
+    public string SubsystemTools { get; set; } = default!;
 }

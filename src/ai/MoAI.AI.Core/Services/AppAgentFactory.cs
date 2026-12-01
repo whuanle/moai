@@ -270,6 +270,7 @@ public sealed class AppAgentFactory
             PluginIds = ParsePluginIds(effectiveConfig.Plugins),
             WorkflowAppIds = ParsePluginIds(effectiveConfig.WorkflowApps),
             AgentAppIds = ParsePluginIds(effectiveConfig.AgentApps),
+            SubsystemTools = MoAI.App.Models.AppAgentSubsystemToolJson.Parse(effectiveConfig.SubsystemTools),
             SkillIds = effectiveSkillIds,
             ToolApprovalMode = MoAI.AI.AppToolApprovalContract.IsValidMode(toolApprovalMode)
                 ? toolApprovalMode!

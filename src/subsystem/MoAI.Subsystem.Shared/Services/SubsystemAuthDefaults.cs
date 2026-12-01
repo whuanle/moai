@@ -32,6 +32,12 @@ public static class SubsystemAuthDefaults
     public const string ClaimTokenType = "token_type";
 
     /// <summary>
+    /// 服务间调用范围 claim（JSON 字符串数组文本，目录见 <see cref="SubsystemScopes"/>）；
+    /// 空/缺失 = 未配置 = 全量放行.
+    /// </summary>
+    public const string ClaimScopes = "scopes";
+
+    /// <summary>
     /// 机器面 access token 类型值（header typ 与 claim 同值，防混用）.
     /// </summary>
     public const string TokenTypeAccess = "access_token";

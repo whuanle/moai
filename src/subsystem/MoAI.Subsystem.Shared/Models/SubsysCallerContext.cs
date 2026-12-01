@@ -35,9 +35,9 @@ public class SubsysCallerContext
     public AccessAppStatus Status { get; init; }
 
     /// <summary>
-    /// 委托 SSO 登录回调地址列表（仅子系统行使用），空=未开放登录接入.
+    /// 子系统基地址（origin，仅子系统行使用），空=未开放登录接入.
     /// </summary>
-    public IReadOnlyList<string> CallbackUrls { get; init; } = [];
+    public string BaseUrl { get; init; } = string.Empty;
 
     /// <summary>
     /// 从实体构造.
@@ -51,6 +51,6 @@ public class SubsysCallerContext
         Name = entity.Name,
         AppType = entity.AppType,
         Status = entity.Status,
-        CallbackUrls = MoAI.Subsystem.Services.SubsystemCallbacks.Parse(entity.CallbackUrls),
+        BaseUrl = entity.BaseUrl,
     };
 }

@@ -8,12 +8,17 @@
 |---|---|---|
 | L0 导航 | 本页 | — |
 | L1 全局规范 | 后端 CQRS / 文档标准 / 前端约定 / 设计系统 | 见下「全局规范」 |
+| L1 服务间协议 | 子系统 ↔ MoAI 对外协议真源（mesh token / 模型网关 / 开放面） | 见下「服务间协议」 |
 | L2 领域四件套 | 40 个模块 × {sdd,bdd,tdd,sop} | 见下「模块地图」 |
 | L3 证据 | 可执行验收脚本 / 单测 / 回归命令 | 见下「回归入口」 |
 
 ## 全局规范（L1）
 
 - [DOC-STANDARD.md](./DOC-STANDARD.md) — 文档分层、四件套契约、Gherkin（小黄瓜）规范、相互引用规则
+
+## 服务间协议（L1，子系统 ↔ MoAI 对外真源）
+
+- [protocol/](./protocol/README.md) — **子系统开发者按此实现**：[mesh-token](./protocol/mesh-token.md)（key→token 全网通用 + 公钥验签 + scope 目录）、[model-gateway](./protocol/model-gateway.md)（OpenAI Responses 兼容调模型）、[open-face](./protocol/open-face.md)（/api/open 能力发现 + MCP）；与 `docs/subsystem/` 冲突时以本目录为准
 - [api_interface.md](./api_interface.md) — 前后端对接：后端 OpenAPI → 前端 `npm run syncapi` 生成客户端
 - [cqrs-conventions.md](./cqrs-conventions.md) — 后端 CQRS 三层与 `IModelValidator` 硬约束
 - [aiplugin-authoring.md](./aiplugin-authoring.md) — 静态插件与 MoPlatform 动态插件包编写规范（发现机制、运行时接口、配置校验、流程）
@@ -36,7 +41,7 @@
 | [user-management](./user-management/) | UM | 管理员用户治理（列表/授权/禁用/重置密码）；[📘 HTML 操作指南](./user-management/manual.html)（含截图） |
 | [settings](./settings/) | SET | 系统设置项（SettingDefinitions 注册表） |
 | [oauthconnect](./oauthconnect/) | OC | 第三方登录连接器管理 |
-| [subsystem](./subsystem/) | SUB | 系统级接入合并模型（**子系统与应用接入同表同列表同接口** `/api/subsys/**`：appid+密钥/统一 token/多实例心跳在线（按实例 ZSET+在线实例数）/团队组织授权/委托 SSO；子系统=自填 appid+回调登录+在线监测，应用接入=moai-sa- 自动 appid 全量资源；资源范围分档已下线）；**事件推送**见 [access-events.md](./subsystem/access-events.md)（`/hub/subsys` 机器端 SignalR + 按 appId 分组 + Redis 分代事件索引补发（同实体最新）；事件带主体/关联 ID 与轻量上下文，超限退化计数，接收方回查） |
+| [subsystem](./subsystem/) | SUB | 系统级接入合并模型（**子系统与应用接入同表同列表同接口** `/api/subsys/**`：appid+密钥/统一 token/多实例心跳在线（按实例 ZSET+在线实例数）/团队组织授权/委托 SSO；子系统=自填 appid+基地址（回跳恒为「基地址+/sso/callback」拼接）登录+在线监测，应用接入=moai-sa- 自动 appid 全量资源；资源范围分档已下线）；**事件推送**见 [access-events.md](./subsystem/access-events.md)（`/hub/subsys` 机器端 SignalR + 按 appId 分组 + Redis 分代事件索引补发（同实体最新）；事件带主体/关联 ID 与轻量上下文，超限退化计数，接收方回查） |
 | [org](./org/) | ORG | 组织（**通讯录层级·授权维度，不隔离资源**；全局层级组织树 + path 物化路径前缀匹配 + 用户组织分配，仅管理员；非 OA/ERP 轻量定位）；统一组织授权已落地（org_grant 跨资源表 + IOrgGrantService + Redis 三 key 缓存，self/up/down 定向放通，管理面 /org/grant/*；子系统已接入，应用发布等消费方后续接入） |
 | [classify](./classify/) | CLS | 分类管理（plugin/app/kb 三类，仅管理员） |
 | [aiplugin-static](./aiplugin-static/) | STP | 静态插件（列表合并去重、运行抽屉、编辑写回） |

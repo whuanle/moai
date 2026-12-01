@@ -54,6 +54,11 @@ public class QueryAppAgentConfigCommandResponse
     public IReadOnlyList<Guid> TeamAgentIds { get; set; } = new List<Guid>();
 
     /// <summary>
+    /// 绑定的子系统能力工具列表.
+    /// </summary>
+    public IReadOnlyList<MoAI.App.Models.AppAgentSubsystemToolBinding> SubsystemTools { get; set; } = new List<MoAI.App.Models.AppAgentSubsystemToolBinding>();
+
+    /// <summary>
     /// 默认团队智能体 id（uuid）；空=取列表第一个.
     /// </summary>
     public Guid? DefaultTeamAgentId { get; set; }

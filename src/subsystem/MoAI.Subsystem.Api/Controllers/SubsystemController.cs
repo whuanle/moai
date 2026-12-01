@@ -56,6 +56,14 @@ public class SubsystemController : ControllerBase
     /// </summary>
     /// <param name="ct">取消令牌.</param>
     /// <returns>返回 <see cref="QueryMySubsystemsCommandResponse"/>.</returns>
+    [HttpGet("{id}/capability-probe")]
+    public async Task<ProbeSubsystemCapabilityCommandResponse> CapabilityProbe(Guid id, CancellationToken ct)
+    {
+        await EnsureRootAsync(ct);
+        var command = new ProbeSubsystemCapabilityCommand { SubsysAppId = id };
+        return await _mediator.Send(command, ct);
+    }
+
     [HttpGet("available")]
     public async Task<QueryMySubsystemsCommandResponse> Available(CancellationToken ct)
     {

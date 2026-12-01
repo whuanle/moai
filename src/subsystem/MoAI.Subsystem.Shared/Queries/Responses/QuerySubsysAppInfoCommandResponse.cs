@@ -44,9 +44,19 @@ public class QuerySubsysAppInfoCommandResponse
     public int AuthorizedTeamCount { get; init; }
 
     /// <summary>
-    /// 委托 SSO 登录回调地址列表（仅子系统行，空列表=未开放登录接入）.
+    /// 子系统基地址（origin，仅子系统行；存量行回退解析 callback_urls 首项），空串=未开放登录接入.
     /// </summary>
-    public IReadOnlyList<string> CallbackUrls { get; init; } = [];
+    public string BaseUrl { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 服务间调用范围（mesh token scope 目录）；空数组=全量放行.
+    /// </summary>
+    public IReadOnlyList<string> Scopes { get; init; } = [];
+
+    /// <summary>
+    /// 委托 SSO 固定回调地址（基地址+/sso/callback，服务端拼接；仅子系统行，未配置为空串）.
+    /// </summary>
+    public string SsoCallbackUrl { get; init; } = string.Empty;
 
     /// <summary>
     /// 是否在线（心跳在场集合中有存活实例）.

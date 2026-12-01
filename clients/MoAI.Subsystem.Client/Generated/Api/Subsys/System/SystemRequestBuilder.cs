@@ -4,6 +4,7 @@ using Microsoft.Kiota.Abstractions.Extensions;
 using Microsoft.Kiota.Abstractions;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.AppTokens;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Messages;
+using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.ModelsRequests;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Notification;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Org;
 using MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Teams;
@@ -29,6 +30,11 @@ namespace MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System
         public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Messages.MessagesRequestBuilder Messages
         {
             get => new global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Messages.MessagesRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The models property</summary>
+        public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.ModelsRequests.ModelsRequestBuilder Models
+        {
+            get => new global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.ModelsRequests.ModelsRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The notification property</summary>
         public global::MoAI.Subsystem.Client.ApiSdk.Api.Subsys.System.Notification.NotificationRequestBuilder Notification

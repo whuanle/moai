@@ -3,7 +3,8 @@ using System.Text.Json;
 namespace MoAI.Subsystem.Services;
 
 /// <summary>
-/// 委托 SSO 回调地址列表（JSON 字符串数组）与实体列文本互转.
+/// [已废弃] 委托 SSO 回调地址列表（历史多入口模型）JSON 列文本解析；子系统行已改为单一基地址
+/// （见 <see cref="SubsystemBaseUrl"/>），本工具仅服务存量列的兜底解析.
 /// </summary>
 public static class SubsystemCallbacks
 {
@@ -29,20 +30,5 @@ public static class SubsystemCallbacks
         {
             return [];
         }
-    }
-
-    /// <summary>
-    /// 序列化地址列表为实体列文本（去重保序）.
-    /// </summary>
-    /// <param name="urls">地址列表.</param>
-    /// <returns>返回 JSON 文本.</returns>
-    public static string Serialize(IEnumerable<string> urls)
-    {
-        var distinct = urls
-            .Select(x => x.Trim())
-            .Where(x => x.Length > 0)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-        return JsonSerializer.Serialize(distinct, Options);
     }
 }

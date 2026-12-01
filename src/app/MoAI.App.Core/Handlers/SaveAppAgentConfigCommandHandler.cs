@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using MoAI.App.Commands;
+using MoAI.App.Models;
 using MoAI.App.Services;
 using MoAI.App.Validation;
 using MoAI.Database;
@@ -23,6 +24,8 @@ namespace MoAI.App.Handlers;
 public class SaveAppAgentConfigCommandHandler : IRequestHandler<SaveAppAgentConfigCommand, EmptyCommandResponse>
 {
     private const int MaxSelectableModels = 20;
+
+    private const int MaxSubsystemToolBindings = 40;
 
     private readonly DatabaseContext _databaseContext;
     private readonly ITeamService _teamService;
@@ -124,6 +127,7 @@ public class SaveAppAgentConfigCommandHandler : IRequestHandler<SaveAppAgentConf
         var promptIds = await ValidatePromptIdsAsync(app.TeamId, request.Prompts, cancellationToken);
         var workflowAppIds = await ValidateWorkflowAppIdsAsync(app.TeamId, request.WorkflowApps, cancellationToken);
         var agentAppIds = await ValidateAgentAppIdsAsync(app, request.AgentApps, cancellationToken);
+        var subsystemTools = await ValidateSubsystemToolsAsync(app.TeamId, request.SubsystemTools, cancellationToken);
 
         // 子代理协作（execution_settings.subAgent）：取值范围限幅校验
         if (request.ExecutionSettings != null)
@@ -206,6 +210,7 @@ public class SaveAppAgentConfigCommandHandler : IRequestHandler<SaveAppAgentConf
                 OpeningStatement = request.OpeningStatement ?? string.Empty,
                 OpeningStatementEnabled = request.OpeningStatementEnabled,
                 QuickInputs = AppAgentConfigJson.SerializeStrings(quickInputs ?? []),
+                SubsystemTools = AppAgentConfigJson.SerializeSubsystemTools(subsystemTools ?? []),
             };
             _databaseContext.AppAgentConfigs.Add(config);
         }
@@ -254,6 +259,12 @@ public class SaveAppAgentConfigCommandHandler : IRequestHandler<SaveAppAgentConf
             {
                 config.TeamAgentIds = AppAgentConfigJson.SerializePluginIds(teamAgentIds);
                 config.DefaultTeamAgentId = ResolveDefaultTeamAgentId(teamAgentIds, request.DefaultTeamAgentId);
+            }
+
+            // 仅在请求显式携带子系统能力工具列表时覆盖，避免旧前端保存时清空子系统绑定
+            if (subsystemTools != null)
+            {
+                config.SubsystemTools = AppAgentConfigJson.SerializeSubsystemTools(subsystemTools);
             }
 
             // 外部应用不允许技能：请求未携带时也强制清空，历史存量配置随保存收敛
@@ -500,6 +511,67 @@ public class SaveAppAgentConfigCommandHandler : IRequestHandler<SaveAppAgentConf
         }
 
         return ids;
+    }
+
+    /// <summary>
+    /// 校验子系统能力工具绑定：子系统须为启用中且该团队可用（全员可用或团队授权列表内），
+    /// capability/tool 非空且同键去重；null 表示请求未携带（保持原值）.
+    /// </summary>
+    private async Task<List<AppAgentSubsystemToolBinding>?> ValidateSubsystemToolsAsync(int teamId, IReadOnlyCollection<AppAgentSubsystemToolBinding>? bindings, CancellationToken cancellationToken)
+    {
+        if (bindings == null)
+        {
+            return null;
+        }
+
+        var normalized = bindings
+            .Where(x => x.SubsystemId != Guid.Empty
+                && !string.IsNullOrWhiteSpace(x.CapabilityId)
+                && !string.IsNullOrWhiteSpace(x.Tool))
+            .Select(x => new AppAgentSubsystemToolBinding
+            {
+                SubsystemId = x.SubsystemId,
+                CapabilityId = x.CapabilityId.Trim(),
+                Tool = x.Tool.Trim(),
+            })
+            .GroupBy(x => (x.SubsystemId, x.CapabilityId, x.Tool))
+            .Select(x => x.First())
+            .Take(MaxSubsystemToolBindings)
+            .ToList();
+
+        if (normalized.Count == 0)
+        {
+            return normalized;
+        }
+
+        var subsystemIds = normalized.Select(x => x.SubsystemId).Distinct().ToList();
+        var subsystems = await _databaseContext.AccessApps
+            .Where(x => subsystemIds.Contains(x.Id)
+                && x.Level == AccessAppLevel.System
+                && x.AppType == AccessAppType.Subsystem
+                && x.Status == AccessAppStatus.Enabled)
+            .Select(x => new { x.Id, x.TeamScope })
+            .ToListAsync(cancellationToken);
+
+        var authorizedSubsystemIds = await _databaseContext.SubsystemTeamAuths
+            .Where(x => x.TeamId == teamId)
+            .Select(x => x.SubsystemId)
+            .ToListAsync(cancellationToken);
+
+        var authorizedSet = authorizedSubsystemIds.ToHashSet();
+        var subsystemMap = subsystems.ToDictionary(x => x.Id);
+
+        var invalid = normalized
+            .Where(x => !subsystemMap.TryGetValue(x.SubsystemId, out var row)
+                || (row.TeamScope != SubsystemTeamScope.AllTeams && !authorizedSet.Contains(x.SubsystemId)))
+            .ToList();
+
+        if (invalid.Count > 0)
+        {
+            throw new BusinessException("包含该团队不可用的子系统能力，请重新选择.") { StatusCode = 400 };
+        }
+
+        return normalized;
     }
 
     /// <summary>

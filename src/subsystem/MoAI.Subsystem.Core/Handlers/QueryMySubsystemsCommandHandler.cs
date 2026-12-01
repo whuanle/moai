@@ -50,8 +50,8 @@ public class QueryMySubsystemsCommandHandler : IRequestHandler<QueryMySubsystems
         var items = new List<QueryMySubsystemsCommandResponseItem>();
         foreach (var subsystem in subsystems)
         {
-            // 未配置回调地址=未开放委托登录，无法进入：不下发到门户
-            if (SubsystemCallbacks.Parse(subsystem.CallbackUrls).Count == 0)
+            // 未配置基地址=未开放委托登录，无法进入：不下发到门户
+            if (SubsystemBaseUrl.GetEffective(subsystem.BaseUrl, subsystem.CallbackUrls).Length == 0)
             {
                 continue;
             }

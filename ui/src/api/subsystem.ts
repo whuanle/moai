@@ -51,15 +51,21 @@ export interface SubsysAppItem {
   online?: boolean | null
   /** 在线实例数（心跳判定窗口内有心跳的实例个数） */
   onlineInstances?: number | null
-  /** 委托 SSO 登录回调地址列表（仅子系统行，空列表=未开放登录接入） */
-  callbackUrls?: string[] | null
+  /** 子系统基地址（origin，仅子系统行；空串=未开放登录接入） */
+  baseUrl?: string | null
+  /** 委托 SSO 固定回调地址（基地址+/sso/callback，服务端拼接；仅子系统行） */
+  ssoCallbackUrl?: string | null
+  /** 服务间调用范围（mesh token scope 目录）；空数组=全量放行 */
+  scopes?: string[] | null
+  /** 开放面能力探针：子系统是否在线（探测缓存；null=未探测/不适用） */
+  capabilityOnline?: boolean | null
   createTime?: string | null
   createUserName?: string | null
   updateTime?: string | null
   updateUserName?: string | null
 }
 
-/** 创建系统级接入载荷（子系统需自填 key 并可带授权/回调；应用接入自动生成 appid） */
+/** 创建系统级接入载荷（子系统需自填 key 与基地址并可带授权；应用接入自动生成 appid） */
 export interface CreateSubsysAppPayload {
   appType: AccessAppTypeValue
   /** 仅子系统：接入标识（appid），创建后不可修改 */
@@ -70,11 +76,13 @@ export interface CreateSubsysAppPayload {
   avatarPath?: string
   teamScope?: SubsystemTeamScopeType
   teamIds?: number[]
-  /** 委托 SSO 登录回调地址列表（仅子系统，最多 10 个） */
-  callbackUrls?: string[]
+  /** 仅子系统：子系统基地址（http(s) 根地址），委托 SSO 回调固定为 基地址+/sso/callback */
+  baseUrl?: string
+  /** 服务间调用范围（scope 目录）；缺省/空=全量放行 */
+  scopes?: string[]
 }
 
-/** 更新系统级接入载荷：名称/描述/状态；子系统行另支持团队授权与回调地址（appid 不可变更） */
+/** 更新系统级接入载荷：名称/描述/状态；子系统行另支持团队授权与基地址（appid 不可变更） */
 export interface UpdateSubsysAppPayload {
   name: string
   description?: string
@@ -83,7 +91,10 @@ export interface UpdateSubsysAppPayload {
   avatarPath?: string
   teamScope?: SubsystemTeamScopeType
   teamIds?: number[]
-  callbackUrls?: string[]
+  /** 子系统基地址（http(s) 根地址），空/缺省=不修改 */
+  baseUrl?: string
+  /** 服务间调用范围；缺省=不修改，空数组=全量放行 */
+  scopes?: string[]
 }
 
 /** 委托 SSO 委托码签发结果 */
@@ -122,7 +133,8 @@ export async function createSubsysApp(payload: CreateSubsysAppPayload): Promise<
     avatarPath: payload.avatarPath,
     teamScope: payload.appType === 'subsystem' ? payload.teamScope : undefined,
     teamIds: payload.appType === 'subsystem' ? payload.teamIds : undefined,
-    callbackUrls: payload.appType === 'subsystem' ? payload.callbackUrls : undefined,
+    baseUrl: payload.appType === 'subsystem' ? payload.baseUrl : undefined,
+    scopes: payload.appType === 'subsystem' ? payload.scopes : undefined,
   })
   return { id: res?.id, appType: res?.appType, key: res?.key, keyPrefix: res?.keyPrefix, secretMask: res?.secretMask }
 }
@@ -137,7 +149,8 @@ export async function updateSubsysApp(id: string, payload: UpdateSubsysAppPayloa
     avatarPath: payload.avatarPath,
     teamScope: payload.teamScope,
     teamIds: payload.teamIds,
-    callbackUrls: payload.callbackUrls,
+    baseUrl: payload.baseUrl,
+    scopes: payload.scopes,
   })
 }
 
@@ -211,7 +224,7 @@ export async function getAvailableSubsystems(): Promise<AvailableSubsystemItem[]
   return (res?.items ?? []) as AvailableSubsystemItem[]
 }
 
-/** 委托 SSO 进入前预检结果（reason 原因码：ok/login_required/unavailable/callback_mismatch/no_grants/not_authorized） */
+/** 委托 SSO 进入前预检结果（reason 原因码：ok/login_required/unavailable/no_grants/not_authorized） */
 export interface SubsystemSsoAccessResult {
   /** 当前访问者是否可继续进入子系统（匿名时仅代表系统级可用性） */
   allowed?: boolean | null
@@ -222,22 +235,92 @@ export interface SubsystemSsoAccessResult {
 }
 
 /** 委托 SSO 进入前预检：在跳转登录页/回跳子系统之前拦截不可用与未授权场景 */
-export async function subsystemSsoCheck(subsystemKey: string, redirectUri?: string): Promise<SubsystemSsoAccessResult> {
+export async function subsystemSsoCheck(subsystemKey: string): Promise<SubsystemSsoAccessResult> {
   const client = getApiClient()
   const res = await client.api.subsystem.sso.check.post({
     subsystemKey,
-    redirectUri: redirectUri || undefined,
   })
   return { allowed: res?.allowed, requiresLogin: res?.requiresLogin, name: res?.name, reason: res?.reason }
 }
 
-/** 委托 SSO：登录用户为子系统签发一次性委托码（redirectUri 指定本次回跳入口，须在注册列表内；缺省取第一个） */
-export async function subsystemSsoAuthorizeCode(subsystemKey: string, state?: string, redirectUri?: string): Promise<SubsystemSsoAuthorizeResult> {
+/** 委托 SSO：登录用户为子系统签发一次性委托码（回跳地址由服务端按注册基地址拼接固定路径） */
+export async function subsystemSsoAuthorizeCode(subsystemKey: string, state?: string): Promise<SubsystemSsoAuthorizeResult> {
   const client = getApiClient()
   const res = await client.api.subsystem.sso.code.post({
     subsystemKey,
     state: state || undefined,
-    redirectUri: redirectUri || undefined,
   })
   return { code: res?.code, callbackUrl: res?.callbackUrl, name: res?.name }
+}
+
+/** 子系统能力概览项（团队面，探测缓存） */
+export interface TeamSubsystemCapabilityItem {
+  subsystemId?: string | null
+  key?: string | null
+  name?: string | null
+  description?: string | null
+  /** 开放面是否在线 */
+  online?: boolean | null
+  /** 离线原因（在线为空） */
+  error?: string | null
+  /** 能力数量 */
+  capabilityCount?: number | null
+  /** 工具总数 */
+  toolCount?: number | null
+}
+
+/** 子系统能力工具（开放面 MCP 工具） */
+export interface SubsystemCapabilityToolItem {
+  name?: string | null
+  title?: string | null
+  description?: string | null
+  /** 入参 JSON Schema 文本（可选） */
+  inputSchema?: string | null
+}
+
+/** 子系统能力（一组相关工具的语义分组） */
+export interface SubsystemCapabilityItem {
+  id?: string | null
+  name?: string | null
+  description?: string | null
+  tools?: SubsystemCapabilityToolItem[] | null
+}
+
+/** 子系统能力清单（开放面 /api/open/capabilities 协议） */
+export interface SubsystemCapabilityCatalogView {
+  subsystem?: { name?: string | null; description?: string | null } | null
+  capabilities?: SubsystemCapabilityItem[] | null
+}
+
+/** 查询团队可用子系统的能力概览（团队成员，探测带缓存） */
+export async function getTeamSubsystemCapabilities(teamId: number): Promise<TeamSubsystemCapabilityItem[]> {
+  const client = getApiClient()
+  const res = await client.api.team.byId(`${teamId}`).subsystem.capabilities.get()
+  return (res?.items ?? []) as TeamSubsystemCapabilityItem[]
+}
+
+/** 查询单个团队可用子系统的能力清单（团队成员，代理子系统开放面） */
+export async function getTeamSubsystemCapability(
+  teamId: number,
+  subsystemId: string,
+): Promise<{ online?: boolean | null; error?: string | null; catalog?: SubsystemCapabilityCatalogView | null }> {
+  const client = getApiClient()
+  const res = await client.api.team.byId(`${teamId}`).subsystem.bySubsystemId(subsystemId).capabilities.get()
+  // Kiota 将 error 字段转义为 errorEscaped（线格式仍为 error，见生成物反序列化映射）
+  return { online: res?.online, error: res?.errorEscaped, catalog: (res?.catalog as SubsystemCapabilityCatalogView | undefined) ?? null }
+}
+
+/** 能力探针结果（管理端显式探测，带缓存） */
+export interface SubsystemCapabilityProbeResult {
+  online?: boolean | null
+  error?: string | null
+  capabilityCount?: number | null
+  toolCount?: number | null
+}
+
+/** 显式探测子系统能力开放面（仅 root）：列表「能力」列的手动刷新入口 */
+export async function probeSubsystemCapability(id: string): Promise<SubsystemCapabilityProbeResult> {
+  const client = getApiClient()
+  const res = await client.api.subsystem.byId(id).capabilityProbe.get()
+  return { online: res?.online, error: res?.errorEscaped, capabilityCount: res?.capabilityCount, toolCount: res?.toolCount }
 }

@@ -12,14 +12,13 @@ using MoAI.Subsystem.Services;
 namespace MoAI.Subsystem.Hubs;
 
 /// <summary>
-/// 机器端 Hub 认证：支持机器 token（typ=access_token）与 <c>moai-sa-</c> appid 直连，
+/// 机器端 Hub 认证：仅接受机器 token（typ=access_token，mesh token），裸 appid 直连已下线，
 /// 建连时回库校验系统级接入存在且启用.
 /// </summary>
 public class SubsysHubAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
     private readonly DatabaseContext _databaseContext;
     private readonly ISubsystemTokenProvider _tokenProvider;
-    private readonly ISubsystemAppIdCodec _appIdCodec;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SubsysHubAuthenticationHandler"/> class.
@@ -29,19 +28,16 @@ public class SubsysHubAuthenticationHandler : AuthenticationHandler<Authenticati
     /// <param name="encoder">URL 编码器.</param>
     /// <param name="databaseContext">数据库上下文.</param>
     /// <param name="tokenProvider">机器 token 校验器.</param>
-    /// <param name="appIdCodec">结构化 appid 编解码.</param>
     public SubsysHubAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder,
         DatabaseContext databaseContext,
-        ISubsystemTokenProvider tokenProvider,
-        ISubsystemAppIdCodec appIdCodec)
+        ISubsystemTokenProvider tokenProvider)
         : base(options, logger, encoder)
     {
         _databaseContext = databaseContext;
         _tokenProvider = tokenProvider;
-        _appIdCodec = appIdCodec;
     }
 
     /// <inheritdoc/>
@@ -54,23 +50,7 @@ public class SubsysHubAuthenticationHandler : AuthenticationHandler<Authenticati
         }
 
         AccessAppEntity? app = null;
-        if (token.StartsWith(SubsystemAuthDefaults.KeyPrefixSystemApp, StringComparison.Ordinal))
-        {
-            if (_appIdCodec.TryDecode(token, out var appId))
-            {
-                app = await _databaseContext.AccessApps
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(x => x.Level == AccessAppLevel.System && x.Id == appId, Context.RequestAborted);
-            }
-            else if (token.Length == SubsystemAuthDefaults.LegacySystemAppKeyLength
-                && SubsystemAuthDefaults.IsValidLegacySystemAppKey(token))
-            {
-                app = await _databaseContext.AccessApps
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(x => x.Level == AccessAppLevel.System && x.Key == token, Context.RequestAborted);
-            }
-        }
-        else if (_tokenProvider.TryValidateAccessToken(token, out var tokenAppId, out var appKey))
+        if (_tokenProvider.TryValidateAccessToken(token, out var tokenAppId, out var appKey))
         {
             app = await _databaseContext.AccessApps
                 .AsNoTracking()

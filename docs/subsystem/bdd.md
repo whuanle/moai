@@ -213,7 +213,7 @@ Feature: 管理页（前端）
     Then 均需 Popconfirm 确认后执行
 
 Feature: 委托 SSO 登录
-  子系统无自建用户表，用户经 MoAI 登录后跳转子系统；回跳地址仅取子系统注册的回调地址（防开放重定向）。
+  子系统无自建用户表，用户经 MoAI 登录后跳转子系统；回跳地址恒为服务端拼接的「注册基地址 + /sso/callback」（防开放重定向与套层注入）。
 
   @SUB-S32 @auto:e2e
   Scenario: 未登录用户请求委托码被拒
@@ -221,31 +221,30 @@ Feature: 委托 SSO 登录
     Then 返回未认证（401）
 
   @SUB-S33 @auto:e2e
-  Scenario: 未配置回调地址的子系统不开放委托登录
-    Given 子系统未配置登录回调地址
+  Scenario: 未配置子系统地址的子系统不开放委托登录
+    Given 子系统未配置子系统地址（基地址）
     When 登录用户请求签发委托码
     Then 返回禁止（403）
 
   @SUB-S34 @auto:e2e
-  Scenario: root 配置登录回调地址列表
-    When root 更新子系统并设置回调地址列表（可多个入口）
-    Then 更新成功
+  Scenario: root 配置子系统地址
+    When root 更新子系统并设置子系统地址（http(s) 根地址）
+    Then 更新成功（落库为规范 origin）
 
-  @SUB-S64 @auto:e2e
-  Scenario: 多回调地址按 redirect_uri 指定入口
-    Given 子系统注册了生产与测试两个回调地址
-    When 用户签发委托码时携带 redirect_uri 指向测试入口
-    Then 返回的回跳地址为该测试入口
+  @SUB-S64 @auto:e2e [已废弃 2026-11-30] 原多回调地址按 redirect_uri 指定入口——多回调白名单模型已移除，编号不复用
+  @SUB-S65 @auto:e2e [已废弃 2026-11-30] 原未注册 redirect_uri 被拒——redirect_uri 参数全链路废弃，编号不复用
+  @SUB-S66 @auto:e2e [已废弃 2026-11-30] 原缺省回跳注册列表第一个——回跳恒为基地址拼接，编号不复用
 
-  @SUB-S65 @auto:e2e
-  Scenario: 未注册的 redirect_uri 被拒
-    When 签发委托码携带不在注册列表内的 redirect_uri
-    Then 返回禁止（403）
+  @SUB-S100 @auto:vitest
+  Scenario: 跳转携带 redirect_uri 被忽略
+    Given 子系统已配置子系统地址
+    When 引导跳转 /sso/authorize?client=<appid>&redirect_uri=<任意地址> 或请求体携带 redirectUri
+    Then 参数被忽略（不报错），回跳地址仍为基地址拼接的 /sso/callback
 
-  @SUB-S66 @auto:e2e
-  Scenario: 缺省回跳注册列表第一个
-    When 签发委托码未携带 redirect_uri
-    Then 返回的回跳地址为注册列表第一个
+  @SUB-S101 @auto:vitest
+  Scenario: 非法子系统地址被拒
+    When root 创建或更新子系统，地址为非 http(s)、含账号信息（@）、带路径、带查询参数或带锚点的地址
+    Then 返回校验失败（子系统地址须为 http(s) 根地址）
 
   @SUB-S35 @auto:e2e
   Scenario: 未获授权的用户不能签发委托码
@@ -260,7 +259,7 @@ Feature: 委托 SSO 登录
   Scenario: 授权用户签发一次性委托码
     Given 子系统开放登录且用户团队已获授权
     When 用户请求签发委托码（可携带透传参数）
-    Then 返回委托码与注册的回调地址和子系统名称
+    Then 返回委托码与「注册基地址+/sso/callback」拼接的回调地址和子系统名称
 
   @SUB-S37 @auto:e2e
   Scenario: 委托码兑换需子系统机器凭证
@@ -303,7 +302,7 @@ Feature: 委托 SSO 登录
   Scenario: MoAI 委托 SSO 跳转页
     Given 子系统以 /sso/authorize?client=<appid> 引导用户到 MoAI
     When 用户已登录
-    Then 自动签发委托码并回跳注册回调（携带 code 与可选 state）
+    Then 自动签发委托码并回跳「基地址+/sso/callback」（携带 code 与可选 state）
     When 用户未登录
     Then 先跳转 MoAI 登录页，登录成功后回到本页继续
 
@@ -710,12 +709,12 @@ Feature: 委托 SSO 进入前预检（登录前拦截）
   @SUB-S71 @auto:e2e
   Scenario: 匿名预检判断子系统可用性
     Given 未登录访问者请求预检某子系统
-    When 子系统启用且已配置回调地址
+    When 子系统启用且已配置子系统地址
     Then 返回允许继续并要求先登录
-    When 子系统不存在、已停用或未开放登录
+    When 子系统不存在、已停用或未配置基地址（未开放登录）
     Then 统一返回不可用（不区分原因，避免匿名枚举探测）
-    When 计划回跳地址不在注册列表内
-    Then 返回回调地址未注册
+    When 请求携带 redirectUri
+    Then 参数被忽略，预检结果不受影响
 
   @SUB-S72 @auto:e2e
   Scenario: 指定团队但未配置任何授权
@@ -739,7 +738,7 @@ Feature: 委托 SSO 进入前预检（登录前拦截）
     When 预检要求登录
     Then 清理本地过期登录态后跳转登录页
     When 预检放行且已登录
-    Then 签发委托码并回跳注册回调
+    Then 签发委托码并回跳基地址拼接的固定回调
 
   @SUB-S75 @auto:unit
   Scenario: 创建时团队范围落库
@@ -749,11 +748,11 @@ Feature: 委托 SSO 进入前预检（登录前拦截）
 Feature: 子系统门户（用户面入口）
   @SUB-S82 @auto:unit
   Scenario: 有权限用户看到并可进入子系统
-    Given 管理员在「应用接入」中创建并启用了子系统，且配置了登录回调地址
+    Given 管理员在「应用接入」中创建并启用了子系统，且配置了子系统地址
     When 用户所在团队在授权范围内（或按组织授权放通）请求可进入的子系统列表
     Then 列表返回该子系统的 appid、名称、描述与头像
     And 前端「子系统」菜单出现，点击进入走委托 SSO（/sso/authorize?client=<appid>）
-    When 子系统已停用、未配置回调（未开放登录）或用户未获授权
+    When 子系统已停用、未配置基地址（未开放登录）或用户未获授权
     Then 该子系统不出现在列表中
     And 一个可进入的子系统都没有时菜单不出现
 
@@ -922,3 +921,141 @@ Feature: 子系统用户直连 MoAI
     When 由所属子系统续期或撤销该会话
     Then 续期保持原始身份版本与会话关联而撤销不影响其它会话
 ```
+
+Feature: 系统协作面 AI 模型目录
+  @SUB-S102 @auto:e2e
+  Scenario: 系统级接入查询平台可用模型列表
+    Given 一个已启用的系统级接入（子系统或应用接入）
+    When 调用 GET /api/subsys/system/models/list
+    Then 返回 200 且 items 为数组，每项含 aiModelId/name/modelId/channelName/providerKey/modelKind
+
+  @SUB-S103 @auto:e2e
+  Scenario: 模型项结构与能力标记
+    Given 平台存在启用的模型与渠道
+    When 查询模型列表
+    Then 每项能力标记为布尔（supportsVision/supportsToolCall/supportsReasoning）且带 isTeamChannel 来源标记
+
+  @SUB-S104 @auto:e2e
+  Scenario: 应用接入同样可访问模型目录
+    Given 一个已启用的应用接入（appType=app）
+    When 调用 GET /api/subsys/system/models/list
+    Then 返回 200（系统协作面对子系统与应用接入同等开放）
+
+  @SUB-S105 @auto:e2e
+  Scenario: 未携带凭据访问模型目录被拒
+    When 不携带凭据调用 GET /api/subsys/system/models/list
+    Then 返回 401
+
+Feature: mesh token 服务间统一体系
+  @SUB-S110 @auto:e2e
+  Scenario: 机器 token 全网通用（MoAI 机器面）
+    Given 一个已启用的系统级接入且 mesh_scopes 含 ai:invoke
+    When 以 POST /api/subsys/token 换取的 Bearer token 调用 /api/subsys/ai/v1/responses
+    Then 返回 200/4xx 业务响应而非 401（token 被机器面接受）
+
+  @SUB-S111 @auto:e2e
+  Scenario: 裸 appid 直连已下线
+    Given 一个系统级接入的 appid（moai-sa- 前缀或存量格式）
+    When 以 Bearer <appid> 直连任意 /api/subsys/** 端点
+    Then 返回 401 code=raw_key_rejected，并提示经 /api/subsys/token 换取 token
+
+  @SUB-S112 @auto:e2e
+  Scenario: scope 拦截放行与拒绝
+    Given 接入 mesh_scopes=["ai:invoke"]
+    When 调用 /api/subsys/ai/v1/responses 与 /api/subsys/system/models/list
+    Then 前者进入业务逻辑、后者 403 code=insufficient_scope
+
+  @SUB-S113 @auto:e2e
+  Scenario: 空配置 scope 全量放行（存量兼容）
+    Given 接入 mesh_scopes="[]"（未配置）
+    When 调用 /api/subsys/system/users/* 等任一协作面端点
+    Then 仅做认证与身份判定，不因 scope 拒绝
+
+  @SUB-S114 @auto:e2e
+  Scenario: mesh 公钥分发
+    When 匿名调用 GET /api/subsys/mesh/public-key
+    Then 返回 keyId（模数 SHA256 前 16 hex）/algorithm=RS256/publicKeyPem（SPKI）/issuer/audience
+
+  @SUB-S115 @auto:e2e
+  Scenario: 子系统开放面以公钥验签接受 mesh token
+    Given 子系统开放面已注册 MeshTokenValidator（惰性公钥缓存）
+    When 以机器 token 调用子系统 /api/open/capabilities
+    Then 首次验签触发一次公钥拉取并缓存，随后请求不再拉取；伪造 token 被拒 401
+
+  @SUB-S116 @auto:e2e
+  Scenario: 平台自签 token 调用子系统开放面
+    Given MoAI 出站调用子系统开放面
+    When 使用 SubsysSelfTokenProvider 签发的 Bearer token
+    Then 子系统验签通过且 caller appid=moai-platform（scopes 空=全量）
+
+Feature: 子系统模型网关（OpenAI Responses 兼容）
+  @SUB-S117 @auto:e2e
+  Scenario: 非流式模型调用
+    Given 接入具备 ai:invoke 且 X-Moai-Team-Id 在授权范围内
+    When POST /api/subsys/ai/v1/responses {model:<模型id>, input:"你好"}
+    Then 返回 200，response.output[0].content[0].type=output_text 含模型回复，usage 含 input/output tokens
+
+  @SUB-S118 @auto:e2e
+  Scenario: 流式 SSE 事件序列
+    When 以 stream:true 调用网关
+    Then 依次收到 response.created → output_item.added → content_part.added → output_text.delta* → output_text.done → output_item.done → response.completed（completed 载荷含 usage）
+
+  @SUB-S119 @auto:e2e
+  Scenario: 无会话无消息落库
+    Given 一次网关调用完成
+    When 查询 app_agent_session 与 app_agent_message 表
+    Then 两表均无本次调用的新增行（审计仅在 ai_model_token_audit，UseType=Subsystem、use_resource_id=接入 id）
+
+  @SUB-S120 @auto:e2e
+  Scenario: 团队范围门禁
+    Given 接入 TeamScope=specifiedTeams 且团队 T 未授权
+    When 以 X-Moai-Team-Id=T 调用网关
+    Then 403 code=team_not_authorized
+
+  @SUB-S121 @auto:e2e
+  Scenario: on-behalf-of 归属
+    When 携带 X-Moai-On-Behalf-Of=<userId> 调用网关
+    Then ai_model_token_audit 该次用量记录 user_id=<userId>；缺省时 user_id=0（归属子系统）
+
+  @SUB-S122 @auto:e2e
+  Scenario: 每接入限流
+    Given 接入 60s 窗口内已发起 120 次网关调用
+    When 第 121 次调用
+    Then 429 code=rate_limit_exceeded
+
+Feature: 子系统能力开放面与应用绑定
+  @SUB-S123 @auto:e2e
+  Scenario: 团队面能力概览
+    Given 团队 T 可用子系统 S（启用 + TeamScope∪授权）且 S 开放面在线
+    When 团队成员调用 GET /api/team/{T}/subsystem/capabilities
+    Then 返回 S 的 online=true 与能力数/工具数（探测缓存生效）
+
+  @SUB-S124 @auto:e2e
+  Scenario: 团队面能力清单代理
+    When 团队成员调用 GET /api/team/{T}/subsystem/{S}/capabilities
+    Then 返回能力清单（subsystem 自述 + capabilities[].tools[]）
+
+  @SUB-S125 @auto:e2e
+  Scenario: 应用绑定子系统能力工具
+    Given 团队管理员编辑应用勾选 S 的能力工具
+    When 保存 agent-config
+    Then subsystem_tools 列写入 [{subsystemId,capabilityId,tool}] 并随发布写入快照
+
+  @SUB-S126 @auto:e2e
+  Scenario: 绑定校验拒绝不可用子系统
+    Given 子系统 S2 未授权给团队 T
+    When 保存 agent-config 携带 S2 的工具绑定
+    Then 400「包含该团队不可用的子系统能力」
+
+  @SUB-S127 @auto:e2e
+  Scenario: 应用会话调用子系统工具
+    Given 应用已绑定 S 的工具且进入会话
+    When 模型经 call_tool 调用该工具
+    Then MoAI 以自签 token 连 S 的 /api/open/mcp 执行工具并把结果回给模型（Kind=subsystem 默认进审批闸）
+
+  @SUB-S128 @auto:e2e
+  Scenario: 子系统离线静默降级
+    Given S 开放面不可达
+    When 装配应用工具
+    Then 不产出 S 的工具（其余工具不受影响），团队面概览 online=false 附错误信息
+

@@ -7,7 +7,7 @@ public class QuerySubsystemSsoAccessCommandResponse
 {
     /// <summary>
     /// 依据预检原因码：ok=可继续 / login_required=需先登录 / unavailable=不存在或不可用 /
-    /// callback_mismatch=回调地址未注册 / no_grants=未配置任何授权 / not_authorized=当前用户未获授权.
+    /// no_grants=未配置任何授权 / not_authorized=当前用户未获授权.
     /// </summary>
     public const string ReasonOk = "ok";
 
@@ -20,11 +20,6 @@ public class QuerySubsystemSsoAccessCommandResponse
     /// 子系统不存在、已停用或未开放登录（统一原因码，避免匿名枚举探测）.
     /// </summary>
     public const string ReasonUnavailable = "unavailable";
-
-    /// <summary>
-    /// 计划回跳地址不在子系统注册列表内.
-    /// </summary>
-    public const string ReasonCallbackMismatch = "callback_mismatch";
 
     /// <summary>
     /// 指定团队范围但未配置任何团队/组织授权，任何人都无法使用.

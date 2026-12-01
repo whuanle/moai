@@ -34,27 +34,15 @@ public class QuerySubsystemSsoAccessCommandHandler : IRequestHandler<QuerySubsys
             .Where(x => x.Level == AccessAppLevel.System && x.AppType == AccessAppType.Subsystem)
             .FirstOrDefaultAsync(x => x.Key == request.SubsystemKey, cancellationToken);
 
-        // 不存在、停用与未配置回调统一按不可用返回：匿名可调用，避免枚举探测子系统状态
+        // 不存在、停用与未配置基地址统一按不可用返回：匿名可调用，避免枚举探测子系统状态
         if (subsystem == null || subsystem.Status != AccessAppStatus.Enabled)
         {
             return Unavailable();
         }
 
-        var callbacks = SubsystemCallbacks.Parse(subsystem.CallbackUrls);
-        if (callbacks.Count == 0)
+        if (SubsystemBaseUrl.GetEffective(subsystem.BaseUrl, subsystem.CallbackUrls).Length == 0)
         {
             return Unavailable();
-        }
-
-        if (!string.IsNullOrWhiteSpace(request.RedirectUri)
-            && !callbacks.Any(x => string.Equals(x, request.RedirectUri, StringComparison.Ordinal)))
-        {
-            return new QuerySubsystemSsoAccessCommandResponse
-            {
-                Allowed = false,
-                Name = subsystem.Name,
-                Reason = QuerySubsystemSsoAccessCommandResponse.ReasonCallbackMismatch,
-            };
         }
 
         // 指定团队范围且既无团队授权也无组织授权：任何人都无法使用，直接拦截避免无意义登录

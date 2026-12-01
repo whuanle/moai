@@ -106,6 +106,12 @@ public class SaveAppAgentConfigCommand : IRequest<EmptyCommandResponse>, IUserId
     /// </summary>
     public Guid? DefaultTeamAgentId { get; init; }
 
+    /// <summary>
+    /// 绑定的子系统能力工具列表（元素为子系统开放面能力清单中的工具），
+    /// 每个绑定的子系统须为启用中且该团队可用；null 表示保持已保存的绑定不变.
+    /// </summary>
+    public IReadOnlyCollection<MoAI.App.Models.AppAgentSubsystemToolBinding>? SubsystemTools { get; init; }
+
     /// <inheritdoc/>
     [JsonIgnore]
     public long ContextUserId { get; init; }

@@ -47,11 +47,8 @@ public class SubsystemUserAuthenticationHandler(
         var origin = Request.Headers.Origin.ToString();
         if (!string.IsNullOrEmpty(origin))
         {
-            var callbacks = await database.AccessApps.Where(x => x.Id == appId).Select(x => x.CallbackUrls).SingleAsync(Context.RequestAborted);
-            if (!Uri.TryCreate(origin, UriKind.Absolute, out var incoming)
-                || incoming.Scheme is not ("http" or "https")
-                || !SubsystemCallbacks.Parse(callbacks).Any(x => Uri.TryCreate(x, UriKind.Absolute, out var callback)
-                    && string.Equals(callback.GetLeftPart(UriPartial.Authority), incoming.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase)))
+            var row = await database.AccessApps.Where(x => x.Id == appId).Select(x => new { x.BaseUrl, x.CallbackUrls }).SingleAsync(Context.RequestAborted);
+            if (!SubsystemBaseUrl.IsSameOrigin(origin, SubsystemBaseUrl.GetEffective(row.BaseUrl, row.CallbackUrls)))
                 return AuthenticateResult.Fail("Delegation origin denied.");
         }
 

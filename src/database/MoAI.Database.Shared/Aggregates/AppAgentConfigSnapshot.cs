@@ -95,6 +95,11 @@ public sealed class AppAgentConfigSnapshot
     public string TeamAgentDefs { get; set; } = "";
 
     /// <summary>
+    /// 绑定的子系统能力工具列表，JSON 数组文本；空视为未绑定（存量快照兼容）.
+    /// </summary>
+    public string SubsystemTools { get; set; } = "[]";
+
+    /// <summary>
     /// 把配置行整行序列化为快照 JSON（发布时写入 published_config）.
     /// </summary>
     /// <param name="config">配置行.</param>
@@ -119,6 +124,7 @@ public sealed class AppAgentConfigSnapshot
             TeamAgentIds = string.IsNullOrWhiteSpace(config.TeamAgentIds) ? "[]" : config.TeamAgentIds,
             DefaultTeamAgentId = config.DefaultTeamAgentId,
             TeamAgentDefs = config.TeamAgentDefs ?? string.Empty,
+            SubsystemTools = string.IsNullOrWhiteSpace(config.SubsystemTools) ? "[]" : config.SubsystemTools,
         };
         return JsonSerializer.Serialize(snapshot, SerializerOptions);
     }
@@ -187,6 +193,7 @@ public sealed class AppAgentConfigSnapshot
             TeamAgentIds = snapshot.TeamAgentIds ?? "[]",
             DefaultTeamAgentId = snapshot.DefaultTeamAgentId,
             TeamAgentDefs = snapshot.TeamAgentDefs ?? string.Empty,
+            SubsystemTools = snapshot.SubsystemTools ?? "[]",
             PublishedConfig = config.PublishedConfig,
             Status = config.Status,
         };

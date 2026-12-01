@@ -12,7 +12,7 @@ namespace MoAI.Subsystem.Core.Services;
 /// <summary>
 /// <inheritdoc cref="ISubsystemTokenProvider"/>
 /// </summary>
-[InjectOnScoped]
+[InjectOnSingleton]
 public class SubsystemTokenProvider : ISubsystemTokenProvider
 {
 #if DEBUG
@@ -123,6 +123,13 @@ public class SubsystemTokenProvider : ISubsystemTokenProvider
             new(SubsystemAuthDefaults.ClaimAppKey, subsysApp.Key),
             new(SubsystemAuthDefaults.ClaimTokenType, SubsystemAuthDefaults.TokenTypeAccess),
         };
+
+        // 服务间调用范围随 token 下发（mesh token：子系统开放面用公钥验签后读本 claim 拦截）；空配置=全量放行
+        if (!string.IsNullOrWhiteSpace(subsysApp.Scopes) && subsysApp.Scopes != "[]")
+        {
+            accessClaims.Add(new Claim(SubsystemAuthDefaults.ClaimScopes, subsysApp.Scopes));
+        }
+
         var accessToken = CreateToken(accessClaims, SubsystemAuthDefaults.TokenTypeAccess, AccessTokenLifetime);
 
         // refresh 仅保留主体信息，刷新时按数据库当前状态（接入存在且启用）重验

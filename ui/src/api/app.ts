@@ -211,6 +211,8 @@ export interface AppAgentConfig {
   workflowApps?: string[] | null
   /** 绑定为工具的 Agent 应用 id 列表（元素为 app.id，uuid 字符串，本团队已发布内部 Agent 应用且不含自身） */
   agentApps?: string[] | null
+  /** 绑定的子系统能力工具列表（元素为 {subsystemId, capabilityId, tool}，指向子系统开放面 MCP 工具） */
+  subsystemTools?: Array<{ subsystemId?: string | null; capabilityId?: string | null; tool?: string | null }> | null
   /** 应用默认使用的技能 id 列表（元素为 skill.id，uuid 字符串），用户可在应用设置中取消勾选 */
   skills?: string[] | null
   /** 开放给用户选择的可选专家提示词 id 列表（元素为 prompt.id，整数；市场公开或本团队提示词） */
@@ -260,7 +262,11 @@ export async function getAppAgentConfig(appId: string): Promise<AppAgentConfig> 
     plugins: (res?.plugins ?? []).map((id) => String(id)),
     workflowApps: (res?.workflowApps ?? []).map((id) => String(id)),
     agentApps: (res?.agentApps ?? []).map((id) => String(id)),
-    skills: (res?.skills ?? []).map((id) => String(id)),
+    subsystemTools: (res?.subsystemTools ?? []).map((item) => ({
+      subsystemId: item?.subsystemId != null ? String(item.subsystemId) : null,
+      capabilityId: item?.capabilityId ?? null,
+      tool: item?.tool ?? null,
+    })),
     prompts: (res?.prompts ?? []).map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0),
     executionSettings: (fromUntypedNode(res?.executionSettings) as Record<string, unknown> | undefined) ?? {},
     openingStatement: res?.openingStatement ?? '',
@@ -295,6 +301,8 @@ export async function saveAppAgentConfig(
     workflowApps?: string[] | null
     /** 绑定为工具的 Agent 应用 id 列表；null / 缺省表示保持已保存的 Agent 应用绑定不变 */
     agentApps?: string[] | null
+    /** 绑定的子系统能力工具列表；null / 缺省表示保持已保存的子系统绑定不变 */
+    subsystemTools?: Array<{ subsystemId: string; capabilityId: string; tool: string }> | null
     skills?: string[] | null
     /** 绑定的可选专家提示词 id 列表（市场公开或本团队提示词）；null / 缺省表示保持已保存绑定不变 */
     prompts?: number[] | null
@@ -319,6 +327,7 @@ export async function saveAppAgentConfig(
     plugins: payload.plugins as Guid[],
     workflowApps: (payload.workflowApps ?? null) as Guid[] | null,
     agentApps: (payload.agentApps ?? null) as Guid[] | null,
+    subsystemTools: payload.subsystemTools ?? null,
     skills: (payload.skills ?? null) as Guid[] | null,
     prompts: (payload.prompts ?? null) as number[] | null,
     openingStatement: payload.openingStatement ?? '',
