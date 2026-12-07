@@ -1,3 +1,4 @@
+using System.ClientModel.Primitives;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.AI;
@@ -31,6 +32,7 @@ public interface IChatClientProvider
     /// <param name="model">模型.</param>
     /// <param name="channel">渠道.</param>
     /// <param name="cancellationToken">取消令牌.</param>
+    /// <param name="perCallPolicies">附加 PerCall 管道策略（可空；如请求体改写/请求头注入，仅 OpenAI 兼容协议族生效，其余协议族忽略）.</param>
     /// <returns>返回对话客户端.</returns>
-    Task<IChatClient> GetChatClientAsync(AiModelEntity model, AiChannelEntity channel, CancellationToken cancellationToken = default);
+    Task<IChatClient> GetChatClientAsync(AiModelEntity model, AiChannelEntity channel, CancellationToken cancellationToken = default, IReadOnlyList<PipelinePolicy>? perCallPolicies = null);
 }

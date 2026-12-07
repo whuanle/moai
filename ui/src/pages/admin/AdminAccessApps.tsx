@@ -239,7 +239,7 @@ export function AccessAppsPanel() {
     if (!id) return;
     setProbingIds((prev) => [...prev, id]);
     try {
-      await probeSubsystemCapability(record.id);
+      await probeSubsystemCapability(id);
       void load();
     } catch {
       // 错误已由全局请求中间件统一提示

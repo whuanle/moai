@@ -52,6 +52,20 @@ export type WidgetRequestInterceptor = (ctx: WidgetRequestContext) => WidgetRequ
 /** 显示形式：floating 悬浮组件（默认）/ inline 内嵌小窗（渲染进宿主页占位容器） */
 export type WidgetDisplayMode = 'floating' | 'inline'
 
+/** 宿主页工具定义（与 AG-UI RunAgentInput.tools 契约一致：name/description 必填，parameters 为 JSON Schema） */
+export interface WidgetToolDef {
+  name: string
+  description: string
+  parameters?: Record<string, unknown>
+}
+
+/** 宿主页工具调用负载：模型发起调用后交 onToolCall 在宿主页运行 */
+export interface WidgetToolCall {
+  id: string
+  name: string
+  args: Record<string, unknown>
+}
+
 export interface WidgetOptions {
   appId: string
   server: string
@@ -69,6 +83,14 @@ export interface WidgetOptions {
   tokenProvider?: WidgetTokenProvider
   /** 请求中间件：所有 API 请求发出前经此改写，可加头或整条代理到业务后端 */
   onRequest?: WidgetRequestInterceptor
+  /**
+   * 宿主页工具（客户端工具）定义：随对话请求透传给模型，模型发起调用时组件在消息流中
+   * 展示调用状态条，并经 onToolCall 在宿主页运行执行器、结果回传模型续轮作答（闭环契约
+   * 见 docs/protocol/agui.md「客户端工具」节；续轮上限 5 轮，与站内 agentChat 一致）.
+   */
+  tools?: WidgetToolDef[]
+  /** 宿主页工具执行器（按 call.name 分发）：抛错时错误序列化为 { error } 回传模型，不中断对话 */
+  onToolCall?: (call: WidgetToolCall) => unknown | Promise<unknown>
 }
 
 /** 历史消息项（/api/teamres/session/{id}/messages，AppMessageItem 契约的裁剪视图） */
@@ -94,12 +116,19 @@ const TEXT_FALLBACK = {
   retry: '重试 / Retry',
   stopped: '已停止 / Stopped',
   backToBottom: '回到最新 / Back to latest',
+  toolCalling: (name: string) => `调用工具 ${name} / Calling tool ${name}`,
+  toolDone: (name: string) => `工具 ${name} 已完成 / Tool ${name} finished`,
+  toolFailed: (name: string) => `工具 ${name} 执行失败 / Tool ${name} failed`,
+  toolExecutorMissing: '该工具未注册宿主页执行器 / No host executor registered for this tool',
 }
 
 const LOG_TAG = '[moai-widget]'
 
 /** access token 剩余寿命不足该值时提前刷新（毫秒） */
 const TOKEN_REFRESH_AHEAD_MS = 60_000
+
+/** 客户端工具续轮上限：防止模型反复发起调用形成死循环（与站内 agentChat 一致） */
+const TOOL_ROUND_LIMIT = 5
 
 /** 受限嵌入环境（沙箱 iframe 等）访问 localStorage 会抛 SecurityError，降级为内存态（仅当次页面存活） */
 const memoryStore = new Map<string, string>()
@@ -373,6 +402,14 @@ export class MoaiWidget {
         .msg.typing i:nth-child(2) { animation-delay: 0.2s; }
         .msg.typing i:nth-child(3) { animation-delay: 0.4s; }
         @keyframes moai-dot { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
+        /* 宿主页工具（客户端工具）调用状态条：running → done/failed 两态 */
+        .tool-chip { display: flex; align-items: center; gap: 6px; max-width: 86%; margin-bottom: 8px; padding: 5px 10px;
+                     border: 1px dashed #e5e6eb; border-radius: 8px; background: rgba(128, 128, 128, 0.04); font-size: 12px; color: #4e5969; }
+        .tool-chip svg { width: 12px; height: 12px; fill: #86909c; flex: none; }
+        .tool-chip.running .tool-chip-label::after { content: '…'; animation: moai-ellipsis 1.2s infinite; }
+        .tool-chip.done { color: #86909c; }
+        .tool-chip.failed { color: #f53f3f; border-color: #f53f3f; background: rgba(245, 63, 63, 0.06); }
+        .tool-chip.failed svg { fill: #f53f3f; }
         /* 流式光标 */
         .cursor { display: inline-block; width: 2px; height: 14px; margin-left: 2px; vertical-align: -2px; background: var(--moai-primary); animation: moai-blink 0.8s step-end infinite; }
         @keyframes moai-blink { 50% { opacity: 0; } }
@@ -825,6 +862,33 @@ export class MoaiWidget {
     this.activeAgent?.abortRun()
   }
 
+  /** 宿主页工具调用状态条：插入在当前 assistant 气泡之前，初始为 running 态 */
+  private appendToolChip(name: string, before: HTMLElement): HTMLDivElement {
+    const chip = document.createElement('div')
+    chip.className = 'tool-chip running'
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    icon.setAttribute('viewBox', '0 0 24 24')
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    path.setAttribute('d', 'M13 2 3 14h7l-1 8 10-12h-7l1-8z')
+    icon.appendChild(path)
+    const label = document.createElement('span')
+    label.className = 'tool-chip-label'
+    label.textContent = TEXT_FALLBACK.toolCalling(name)
+    chip.append(icon, label)
+    before.parentNode?.insertBefore(chip, before)
+    this.scrollToBottom()
+    return chip
+  }
+
+  /** 宿主页工具状态条收尾：按执行结果（含 error 字段视为失败）切换完成/失败态 */
+  private finishToolChip(chip: HTMLDivElement, failed: boolean, name: string): void {
+    chip.classList.remove('running')
+    chip.classList.add(failed ? 'failed' : 'done')
+    const label = chip.querySelector('.tool-chip-label')
+    if (label) label.textContent = failed ? TEXT_FALLBACK.toolFailed(name) : TEXT_FALLBACK.toolDone(name)
+    this.scrollToBottom()
+  }
+
   private async send(presetText?: string): Promise<void> {
     if (this.running) return
     const text = (presetText ?? this.inputEl!.value).trim()
@@ -865,42 +929,87 @@ export class MoaiWidget {
       const buffers = new Map<string, string>()
       const reasoningBuffers = new Map<string, string>()
       let firstTextArrived = false
+      const finishTyping = () => typing.remove()
+
+      // 客户端工具续轮循环（契约见 docs/protocol/agui.md）：服务端权威历史已含本轮 user 与模型
+      // 调用消息，每轮续跑只回传工具结果增量；跨轮文本缓冲不清空（工具调用前的正文保留在气泡里）
+      const toolDefs = this.opts.tools ?? []
+      const toolNames = new Set(toolDefs.map((tool) => tool.name))
       agent.setMessages([{ id: randomId(), role: 'user', content: text }])
-      await agent.runAgent(
-        {},
-        {
-          onReasoningStartEvent: () => finishTyping(),
-          onReasoningMessageContentEvent: ({ event }) => {
-            finishTyping()
-            reasoningBuffers.set(event.messageId, (reasoningBuffers.get(event.messageId) ?? '') + event.delta)
-            bubble.setReasoning(event.delta)
-            this.scrollToBottom()
-          },
-          onTextMessageStartEvent: ({ event }) => {
-            finishTyping()
-            buffers.set(event.messageId, '')
-          },
-          onTextMessageContentEvent: ({ event }) => {
-            if (!firstTextArrived) {
-              firstTextArrived = true
+
+      for (let round = 0; ; round += 1) {
+        const pending: Array<{ id: string; name: string; args?: Record<string, unknown> }> = []
+        let runError = false
+        let runFinished = false
+        await agent.runAgent(
+          toolDefs.length ? { tools: toolDefs } : {},
+          {
+            onReasoningStartEvent: () => finishTyping(),
+            onReasoningMessageContentEvent: ({ event }) => {
+              finishTyping()
+              reasoningBuffers.set(event.messageId, (reasoningBuffers.get(event.messageId) ?? '') + event.delta)
+              bubble.setReasoning(event.delta)
+              this.scrollToBottom()
+            },
+            onTextMessageStartEvent: ({ event }) => {
+              finishTyping()
+              buffers.set(event.messageId, '')
+            },
+            onTextMessageContentEvent: ({ event }) => {
+              if (!firstTextArrived) {
+                firstTextArrived = true
+                bubble.finishReasoning()
+              }
+              buffers.set(event.messageId, (buffers.get(event.messageId) ?? '') + event.delta)
+              // 多段 TEXT_MESSAGE（分段生成）以空行分隔拼接，流式期间纯文本 + 光标
+              bubble.setStreamText([...buffers.values()].join('\n\n'))
+              this.scrollToBottom()
+            },
+            onToolCallEndEvent: ({ event, toolCallName, toolCallArgs }) => {
+              finishTyping()
+              if (toolNames.has(toolCallName) && !pending.some((call) => call.id === event.toolCallId)) {
+                pending.push({ id: event.toolCallId, name: toolCallName, args: toolCallArgs })
+              }
+            },
+            onRunFinishedEvent: () => {
+              finishTyping()
+              runFinished = true
               bubble.finishReasoning()
-            }
-            buffers.set(event.messageId, (buffers.get(event.messageId) ?? '') + event.delta)
-            // 多段 TEXT_MESSAGE（分段生成）以空行分隔拼接，流式期间纯文本 + 光标
-            bubble.setStreamText([...buffers.values()].join('\n\n'))
-            this.scrollToBottom()
+            },
+            onRunErrorEvent: () => {
+              finishTyping()
+              runError = true
+              bubble.fail(true)
+            },
           },
-          onRunFinishedEvent: () => {
-            finishTyping()
-            bubble.finishReasoning()
-            bubble.done()
-          },
-          onRunErrorEvent: () => {
-            finishTyping()
-            bubble.fail(true)
-          },
-        },
-      )
+        )
+        if (runError) return
+        // 用户中止（abortRun 后 runAgent 直接返回，无 RUN_FINISHED）：保留已生成内容，不执行工具不续轮
+        if (!runFinished) break
+        if (pending.length === 0) break
+        if (round >= TOOL_ROUND_LIMIT) {
+          bubble.fail(false)
+          break
+        }
+        // 在宿主页逐个运行执行器（状态条反馈），结果消息增量回传后模型续轮
+        const toolMessages: Array<{ id: string; role: 'tool'; toolCallId: string; content: string }> = []
+        for (const call of pending) {
+          const chip = this.appendToolChip(call.name, bubble.root)
+          let result: unknown
+          try {
+            result = this.opts.onToolCall
+              ? await this.opts.onToolCall({ id: call.id, name: call.name, args: call.args ?? {} })
+              : { error: TEXT_FALLBACK.toolExecutorMissing }
+          } catch (error) {
+            result = { error: error instanceof Error ? error.message : String(error) }
+          }
+          const failed = Boolean(result && typeof result === 'object' && 'error' in result)
+          this.finishToolChip(chip, failed, call.name)
+          toolMessages.push({ id: randomId(), role: 'tool', toolCallId: call.id, content: JSON.stringify(result ?? null) })
+        }
+        agent.setMessages(toolMessages)
+      }
+
       finishTyping()
       // abortRun 后 runAgent 返回（未走 onRunError/onRunFinished）：保留已生成内容
       if (!bubble.root.classList.contains('done')) {

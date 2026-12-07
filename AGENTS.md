@@ -69,7 +69,7 @@ docs/ ui/docs/    规范与领域文档    local-dev/  E2E 脚本    tests/  .NE
 
 - [docs/README.md](./docs/README.md) — 文档地图（L0）与模块四件套索引
 - **子系统 ↔ MoAI 服务间协议真源在 moai 仓 `docs/protocol/`**（mesh token / 模型网关 /api/subsys/ai/v1/responses / 子系统开放面 /api/open/**；BI 已实现首套：开放面 telemetry 能力 + 网关临时 AI 通道），BI 侧实现见 `docs/telemetry-mcp/` 开放面节与 `docs/aiagent/sdd.md` C3 节，协议冲突时以 moai 仓 docs/protocol 为准。
-- [docs/protocol/](./docs/protocol/README.md) — **子系统 ↔ MoAI 服务间协议真源**（mesh token / 模型网关 / 开放面；子系统开发者对接入口，与 docs/subsystem 冲突时以此为准）
+- [docs/protocol/](./docs/protocol/README.md) — **子系统 ↔ MoAI 服务间协议真源**（mesh token / 模型网关 / 开放面；子系统开发者对接入口，与 docs/subsystem 冲突时以此为准）；另含 [agui.md](./docs/protocol/agui.md) **应用对话（AG-UI）协议真源**（三类入口端点鉴权/请求头/事件目录/客户端工具前端注册闭环/ui_ 展示工具/审批旁路，业务方前端与 widget 宿主页对接入口）
 - [docs/gateway/external-api-scope-system.md](./docs/gateway/external-api-scope-system.md) — 团队资源外部接口与范围体系细节总账（scope 位表、端点分档、新增资源组清单、踩坑；模型网关已下线）
 - [cqrs-conventions.md](./docs/cqrs-conventions.md) ｜ [api_interface.md](./docs/api_interface.md) ｜ [DOC-STANDARD.md](./docs/DOC-STANDARD.md)
 - [aiplugin-authoring.md](./docs/aiplugin-authoring.md) ｜ [settings.md](./docs/settings.md) ｜ [storage-file-layout.md](./docs/storage-file-layout.md)
@@ -157,6 +157,7 @@ node local-dev/security-strategies-e2e.mjs  # SEC 23（应用安全五策略：�
 node local-dev/app-a2a-e2e.mjs          # A2A 21（应用 A2A 协议：接入 key 鉴权（moai-ac- 全量 / 本应用 moai-tr- 资源 key，需开启应用 ACP/A2A 单开关）/Agent Card/message-send 与 stream（SSE 事件序列）/tasks-get·cancel/会话续聊与落库/用户 token/资源 key 重置吊销立即性 @A2A-S13）
 node local-dev/subagent-e2e.mjs          # SA 10（子代理协作：spawn_subagent 委派全链路 + 深度固定 1 桩捕获断言 + 未开启不注册；本地桩模型）
 node local-dev/agent-app-tool-e2e.mjs    # AP 21（Agent 应用绑定为工具：绑定校验/回显/null 不清空/互绑与传递环 400/含自身节点流程放行（流程侧守卫负责）/agent__ 无头单轮全链路按发布快照/history 透传/解绑下线；本地桩模型，零 SKIP）
+node local-dev/agui-client-tool-e2e.mjs  # AGUI 23（AG-UI 客户端工具（前端注册 tool）@AP-S163~S168：工具定义透传/TOOL_CALL 事件下发/前端执行结果增量回传续轮/RUN_FINISHED 收尾门控/续轮历史不重复/外部面 teamres 同闭环/ui_ 展示工具共存/未注册回归/连续两轮与 5 轮上限；协议真源 docs/protocol/agui.md；内置桩模型，零 SKIP）
 node local-dev/agent-memory-e2e.mjs      # MEM 44（长期记忆：平台未开启时应用开启 400 + 工具显式写入 + flush→MQ 两段式自动提取 + 每轮注入 + 用户隔离/模式 + 删除清空 + 压缩折叠视图 + 统一模型锁定（有任意记忆换平台模型/维度 400、应用关闭重开不受影响、root 清空全部后解锁换模型恢复写入）；模型/维度统一系统设置、应用配置剥离模型字段 + 跨应用记忆系统开关（MEMORY_GLOBAL_ENABLED：未开总开关时开启 400/非法值 400/关闭时应用 allowGlobal 400/开启后放行）+ 检索条数退役（携带 retrievalTopK 保存剥离，AI 经 memory_search 自定默认 10 上限 30）+ 单用户记忆上限 10~500（默认 100 超限覆盖）；本地桩 embedding+chat，零 SKIP，收尾还原 MEMORY_* 设置）
 node local-dev/memory-management-e2e.mjs # MEM 54（记忆管理：人工写入端点下线断言（新建/编辑/promote 404/405，记忆内容一律 AI 自动维护、人工仅删除与清空）+ 全局记忆仅 AI 工具写入 + 跨应用总览/用户隔离/列表 keyword 关键字检索 + 多级开关：平台 MEMORY_ENABLED 总开关/MEMORY_GLOBAL_ENABLED 跨应用开关（关闭时应用 allowGlobal 400、存量允许应用运行时不注入回显 false）/管理员 allowGlobalMemory/用户接入开关 + 全局跨应用注入与注入不丢上下文 + memory_save scope=global/forget 全局兜底 + 仅删除与清空 + MEMORY_* 统一设置门禁校验与模型锁定（应用配置剥离模型字段）/root 清空全部记忆（应用+全局）解锁；本地桩 embedding+chat，零 SKIP，收尾自清理；中断残留先跑 memory-global-reset.mjs）
 node local-dev/memory-migration-e2e.mjs  # MG 44（长期记忆向量化模型迁移：应用与全局记忆造数均经 memory_save 工具轮（人工写入端点已下线，前置开启跨应用记忆开关）/MQ 异步用新模型/维度重建全部记忆向量（临时表+事务换名+设置末置切换+进度回写）/发起校验（无记忆·同参数·未知模型·维度越界 400、非 root 403）/迁移期间写入阻断（工具轮被拒不落库+删除 409）与并发发起 409/迁移后数据保留与新维度检索命中/死渠道失败自动回滚（设置与数据不变）/失败后重发成功；本地桩 embedding 按请求 dimensions 出向量，零 SKIP，收尾自清理）

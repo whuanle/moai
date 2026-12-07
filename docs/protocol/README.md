@@ -10,6 +10,7 @@
 | 服务间统一 token（mesh token） | [mesh-token.md](./mesh-token.md) | key 只用于换 token；token 由 MoAI RSA 签发、全网通用（MoAI 机器面 + 任意子系统开放面）；子系统拿公钥验签，能验不能造 | v1 已定版 |
 | 模型网关 | [model-gateway.md](./model-gateway.md) | MoAI 只提供模型不提供 agent——子系统自建 agent，经 OpenAI Responses 兼容端点调模型，无会话不落库 | v1 已定版 |
 | 子系统开放面 | [open-face.md](./open-face.md) | 子系统在基地址同源暴露 `/api/open/**`（能力发现 + MCP），供 MoAI 与其它子系统调用 | v1 已定版 |
+| 应用对话（AG-UI） | [agui.md](./agui.md) | 站内前端 / 内部应用访问点 / 外部应用悬浮组件三方共用的应用对话 SSE 协议：端点鉴权矩阵、请求头、事件目录、客户端工具（前端注册 tool）闭环与 `ui_` 展示工具契约 | v1 已定版（2026-12-02） |
 
 ## 子系统接入清单（checklist）
 

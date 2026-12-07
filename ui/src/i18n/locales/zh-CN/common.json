@@ -2286,7 +2286,9 @@
     "revealHint": "密钥以加密形式存储与传输：仅在你点击查看时经信封加密临时获取，并在浏览器中解密显示，可随时查看与复制。",
     "revealBtn": "显示密钥",
     "orgScopeUpShort": "及以上",
-    "orgScopeDownShort": "及以下"
+    "orgScopeDownShort": "及以下",
+    "notificationChannels": "通知渠道",
+    "notificationGrantHint": "勾选该接入可通过系统通知能力（notifications:send）使用的通知渠道；保存后仅已勾选渠道对其放行，未勾选渠道将被拒绝。"
   },
   "teamresKey": {
     "stateOn": "已开启",

@@ -322,6 +322,7 @@ node local-dev/app-acp-e2e.mjs             # 期望 22/22 PASS（@ACP-S01~S19 �
 node local-dev/teamres-key-e2e.mjs         # 期望 39/39 PASS（@TR-S1~S39 接入去范围化 + teamres_key 管理端/包围圈/生命周期；TA 系列已退役）
 node local-dev/app-a2a-e2e.mjs             # 期望 21/21 PASS（@A2A-S01~S14 应用 A2A：Agent Card/message-send/stream/tasks + 资源 key 吊销即时性 @A2A-S13；内置桩模型）
 node local-dev/agent-app-tool-e2e.mjs      # 期望 21/21 PASS（@AP-S109~S111 Agent 应用绑定为工具：校验/环防护/无头单轮调用/快照与 history/解绑下线；内置桩模型，零 SKIP）
+node local-dev/agui-client-tool-e2e.mjs    # 期望 23/23 PASS（@AP-S163~S168 AG-UI 客户端工具：定义透传/事件下发/前端执行回传续轮/RUN_FINISHED 收尾门控/历史不重复/外部面同闭环/ui_ 共存/未注册回归/连续续轮与上限；内置桩模型，零 SKIP）
 # 3) 前端（syncapi 需要后端运行中）
 cd ui && CODEBUDDY_SAFE_DELETE_ENABLED=0 npm run syncapi && npm run typecheck && npm run lint && npm run test
 ```
@@ -394,3 +395,12 @@ cd ui && CODEBUDDY_SAFE_DELETE_ENABLED=0 npm run syncapi && npm run typecheck &&
 | @AP-S160 | src/app/MoAI.App.Core/Handlers/QueryAppUserConfigCommandHandler.cs（候选池组装：绑定∪市场∪个人、排序去重）+ src/ai/MoAI.AI.Core/Services/AppAgentFactory.cs（运行时技能装配池交集）+ ui/src/{api/app.ts,pages/teams/apps/AppChat.tsx,pages/teams/apps/chat/AppUserSettings.tsx}（池下发/来源标签/热门专家池内取）+ node local-dev/skill-userconfig-e2e.mjs（UC-05b/c/18/23） | PASS、e2e 41/41、vitest 30/30（AppConfigSection）（2026-11-06） |
 | @AP-S161 | src/app/{MoAI.App.Shared/Commands/SaveAppAgentConfigCommand.cs,MoAI.App.Core/Handlers/SaveAppAgentConfigCommandHandler.cs(ValidatePromptIdsAsync),MoAI.App.Core/AppAgentConfigJson.cs(ParseIntList/SerializeInts),MoAI.App.Api/Controllers/AppController.cs} + QueryAppAgentConfig{CommandHandler,CommandResponse}（prompts 回显）+ ui/src/{api/app.ts,pages/teams/apps/AppConfigSection.tsx}（专家多选+来源后缀）+ e2e（UC-03a/03/04） | PASS、e2e 41/41、vitest 30/30（2026-11-06） |
 | @AP-S162 | src/app/MoAI.App.Core/Services/SessionPromptHelper.cs（绑定∪市场∪个人放行，签名改 appId）+ SaveAppUserConfigCommandHandler（技能池校验，容忍存量绑定 id）+ CreateAppSession/UpdateAppSessionPrompt 调用点 + e2e（UC-08/09/14/15/19/24、AP-44c~d2） | PASS、e2e 41/41（2026-11-06） |
+| @AP-S163 | local-dev/agui-client-tool-e2e.mjs（AGUI-01a 工具定义透传 + 01b TOOL_CALL 事件下发真实工具名 + 01c 前端执行器被调且回复含回显 + 01d 客户端工具轮与续轮均 RUN_FINISHED 收尾） | PASS 23/23（2026-12-02） |
+| @AP-S164 | local-dev/agui-client-tool-e2e.mjs（AGUI-02a~d 续轮模型请求恰一条 role:tool/tool_call_id 对齐/用户消息不重复/历史含调用记录） | PASS 23/23（2026-12-02） |
+| @AP-S165 | local-dev/agui-client-tool-e2e.mjs（AGUI-03a~c 匿名换 token → /api/teamres/agent 外部面建会话与同闭环回复含回显） | PASS 23/23（2026-12-02） |
+| @AP-S166 | local-dev/agui-client-tool-e2e.mjs（AGUI-04a ui_ 与客户端工具定义同达模型 + 04b 共存模式闭环仍通） | PASS 23/23（2026-12-02） |
+| @AP-S167 | local-dev/agui-client-tool-e2e.mjs（AGUI-05a 无工具直接文本回复无 TOOL_CALL + 05b 未注册不携带客户端工具定义） | PASS 23/23（2026-12-02） |
+| @AP-S168 | local-dev/agui-client-tool-e2e.mjs（AGUI-06a 三轮模型请求 + 06b 第三轮两条工具结果 + 06c 执行器两次续轮收敛）+ ui/src/api/__tests__/agentChat.test.ts（轮次上限 6 次 run/出错不续轮不触发 onDone/用户中止不执行已收集调用/服务端工具不触发续轮/续轮跨轮 onDelta 累计正文/delta 增量形状） | PASS 23/23、12/12（2026-12-02） |
+| @EA-S25 | ui/src/embed/__tests__/widget.test.ts（宿主页工具定义透传/onToolCall 执行/状态条完成态/增量回传形状/续轮携带定义） | PASS 20/20（2026-12-02） |
+| @EA-S26 | ui/src/embed/__tests__/widget.test.ts（执行器抛错 error 序列化+失败态+续轮不中断/未提供 onToolCall 回传未注册错误） | PASS 20/20（2026-12-02） |
+| @EA-S27 | ui/src/embed/__tests__/widget.test.ts（call_tool 不触发续轮/反复调用 5 轮上限中止/用户中止无 RUN_FINISHED 不执行不续轮保留现场） | PASS 20/20（2026-12-02） |

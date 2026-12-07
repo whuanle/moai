@@ -97,3 +97,6 @@ cd ui && npm run typecheck && npx vitest run src/pages/admin/__tests__/AdminAcce
    - 事件/授权对账：`GET /api/subsys/grants`（自身团队/组织授权快照）、`GET /api/subsys/events?afterId=&limit=&event=&eventPrefix=`（REST 补发兜底，过滤先于截断，响应 `nextCursor` 翻页）、`GET /api/subsys/events/catalog`（机器可读事件目录）；实时事件走 `/hub/subsys`（见 [access-events.md](./access-events.md)）。
 4. `GET /api/subsys/info` 自省（身份/类型/状态/在线实例数/`events` 通道自描述，可用性探测）；心跳 `POST /api/subsys/heartbeat` 响应回显 `onlineInstances/windowSeconds/recommendedIntervalSeconds`。
 5. 停用后双轨凭据即时 403；删除后双轨与 refresh 均即时 401。变更即时生效。
+
+- 快速模式请求立即失败而普通模式可用：核对上游模型的思考参数限制；GLM 5.3 应使用低推理强度，不能强行关闭思考。回归运行 `dotnet run --project tool/SubsysGatewayProtocolVerify`（[@SUB-S134](./bdd.md)）。
+- 系统设置可选模型但调用报「对该团队不可用」：确认调用方与 MoAI 均升级到系统资源模式；系统调用省略 `X-Moai-Team-Id`，团队调用携带正整数继续校验授权。显式空值/0/负数/非法头不视为系统模式。隔离验收见 [@SUB-S135~S137](./tdd.md)。

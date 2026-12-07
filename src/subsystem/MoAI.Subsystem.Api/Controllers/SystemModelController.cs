@@ -29,13 +29,14 @@ public class SystemModelController : ControllerBase
     /// <summary>
     /// 查询平台可用模型列表（模型与渠道均启用；系统渠道排前，同名 model_id 去重保留系统渠道一条）.
     /// </summary>
+    /// <param name="teamId">团队 id 过滤（可选；&gt;0 时按「团队可用」口径：团队自有渠道 ∪ 公开模型 ∪ 授权模型）.</param>
     /// <param name="ct">取消令牌.</param>
     /// <returns>返回 <see cref="QuerySystemModelsCommandResponse"/>.</returns>
     [HttpGet("list")]
     [AllowAnonymous]
-    public Task<QuerySystemModelsCommandResponse> List(CancellationToken ct)
+    public Task<QuerySystemModelsCommandResponse> List([FromQuery] int teamId = 0, CancellationToken ct = default)
     {
         SystemFaceGuard.RequireCaller(HttpContext);
-        return _mediator.Send(new QuerySystemModelsCommand(), ct).AsTask();
+        return _mediator.Send(new QuerySystemModelsCommand { TeamId = teamId }, ct).AsTask();
     }
 }

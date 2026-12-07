@@ -27,13 +27,24 @@ public class QuerySystemModelsCommandHandler : IRequestHandler<QuerySystemModels
     {
         // 系统协作面口径：模型与渠道均启用即返回（系统渠道 + 团队渠道都列出，IsTeamChannel 标记来源），
         // 不做团队级可见性裁剪（任一系统级接入全量可用）；系统渠道排前，同名 model_id 去重保留系统渠道一条.
-        var query = from m in _databaseContext.AiModels
-                    join c in _databaseContext.AiChannels on m.ChannelId equals c.Id
-                    where m.Enabled && c.Enabled
-                    orderby c.TeamId == 0 ? 0 : 1, m.ModelId, m.Id
-                    select new { m, c };
+        // teamId>0 时按「团队可用」口径过滤：团队自有渠道 ∪ 公开模型 ∪ 授权模型
+        // （与网关 AiModelResolver.ResolveByIdAsync 解析口径一致，供子系统做团队级模型选择）.
+        var models = await (from m in _databaseContext.AiModels
+                            join c in _databaseContext.AiChannels on m.ChannelId equals c.Id
+                            where m.Enabled && c.Enabled
+                            orderby c.TeamId == 0 ? 0 : 1, m.ModelId, m.Id
+                            select new { m, c }).ToListAsync(cancellationToken);
 
-        var models = await query.ToListAsync(cancellationToken);
+        List<Guid> authorizedModelIds = [];
+        if (request.TeamId > 0)
+        {
+            authorizedModelIds = await _databaseContext.AiModelAuthorizations
+                .AsNoTracking()
+                .Where(x => x.TeamId == request.TeamId)
+                .Select(x => x.AiModelId)
+                .ToListAsync(cancellationToken);
+            models = models.Where(x => x.c.TeamId == request.TeamId || x.m.IsPublic || authorizedModelIds.Contains(x.m.Id)).ToList();
+        }
 
         var items = models
             .GroupBy(x => x.m.ModelId, StringComparer.Ordinal)

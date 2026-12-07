@@ -901,6 +901,31 @@ Scenario: 悬浮组件对话体验（思考流、停止、重试、markdown、�
   When 访客刷新页面后重新挂载组件
   Then 复用持久化的最近会话并回放历史消息（含折叠思考块），会话失效时回退新建
   And 组件对 assistant 内容先转义再渲染 markdown，仅允许 http(s) 链接
+
+@EA-S25 @auto:unit
+Scenario: 悬浮组件宿主页工具（客户端工具）注册与执行闭环
+  Given 宿主页挂载组件时通过 options.tools 声明工具定义并经 options.onToolCall 提供执行器
+  When 发送对话且模型发起已注册工具的调用
+  Then 工具定义随对话请求透传给模型（执行器不离开宿主页），消息流出现工具调用状态条（调用中 → 完成态）
+  And 组件在宿主页运行执行器（按工具名分发负载），结果 JSON 序列化为工具结果消息增量回传（服务端权威历史已含本轮用户与模型调用消息）
+  And 组件携带工具定义发起续轮，模型带结果继续作答直至最终回复渲染完成
+
+@EA-S26 @auto:unit
+Scenario: 悬浮组件工具执行容错
+  Given 宿主页已声明工具
+  When 执行器抛出异常
+  Then 异常信息序列化为 error 结果回传模型，对话不中断，状态条转失败态，模型仍可续轮作答
+  When 宿主页声明了工具但未提供 onToolCall
+  Then 回传「该工具未注册宿主页执行器」错误结果且状态条转失败态
+
+@EA-S27 @auto:unit
+Scenario: 悬浮组件工具续轮边界
+  When 模型调用服务端工具（call_tool 元工具等未在宿主页注册表内的工具）
+  Then 不触发宿主页执行也不触发续轮，对话按服务端执行结果正常收敛
+  When 模型反复发起已注册工具调用
+  Then 组件按 5 轮续轮上限中止（与站内 agentChat 一致），气泡按失败收敛且不再发起新一轮
+  When 生成中用户点击停止（中止后无收尾事件）
+  Then 不执行已收集的工具调用、不续轮，保留已生成内容按既有中止语义收敛
 ```
 
 ## Feature: 外部应用能力限制（沙箱与技能）
@@ -2344,4 +2369,53 @@ Scenario: 用户侧专家/技能选择与运行时校验同口径收敛
   And 技能校验容忍存量：绑定 id 按配置 JSON 原样放行（已删除/停用由读取与运行时静默收敛）
   And 运行时技能装配（AppAgentFactory）=用户勾选 ∩（绑定 ∪ 市场公开 ∪ 本人个人，排除禁用），绑定在前保持配置顺序、其余按勾选顺序追加；调试会话仍按绑定全集（应用默认视角）
   And 会话绑定专家走同一口径（SessionPromptHelper，个人/市场/绑定放行），选用专家 +1 useCount 不变
+```
+
+## Feature: AG-UI 对话客户端工具（前端注册 tool）
+
+> 协议契约真源：[docs/protocol/agui.md](../protocol/agui.md) §4；前端实现 `ui/src/api/agentChat.ts`（runAppChat clientTools 续轮循环）。
+
+```gherkin
+@AP-S163 @auto:e2e
+Scenario: 客户端工具注册与对话闭环（站内端点）
+  Given 已发布且绑定可用对话模型的 Agent 应用
+  When 前端对话请求 RunAgentInput.tools 携带客户端工具定义并发出用户消息
+  Then 工具定义透传给模型（后端只声明不执行），模型发起调用时 SSE 以真实工具名下发 TOOL_CALL_START/ARGS/END 事件
+  When 前端在本地执行该工具并把结果消息增量回传（messages 只放工具结果）
+  Then 服务端接续对话循环，模型带结果续轮作答，最终回复包含工具结果回显
+  And 执行器抛错或未注册执行器时结果序列化为 error 说明回传，对话不中断
+
+@AP-S164 @auto:e2e
+Scenario: 续轮增量回传不污染服务端历史
+  Given 一轮客户端工具调用已发生且前端已回传结果续轮
+  When 服务端组装续轮模型请求
+  Then 模型收到的 role:tool 工具结果恰好一条且 tool_call_id 与调用 id 对齐
+  And 用户消息不重复（服务端权威历史已含本轮 user 与模型调用消息）
+  And 服务端历史包含模型的客户端工具调用记录
+
+@AP-S165 @auto:e2e
+Scenario: 外部面（teamres 端点）客户端工具同闭环
+  Given 已发布外部 Agent 应用
+  When 匿名换外部 token 后经 /api/teamres/agent/{appId}/chat 走同一客户端工具闭环
+  Then 工具定义透传、调用下发、前端执行、结果回传续轮全链路与站内一致，最终回复含结果回显
+
+@AP-S166 @auto:e2e
+Scenario: 客户端工具与 ui_ 前端展示工具共存
+  Given 对话请求同时声明客户端工具并携带 X-Moai-Ui-Tools: 1
+  Then 服务端注册的 ui_ 展示工具与客户端工具定义同达模型
+  And 客户端工具闭环（调用下发/执行/续轮）不受共存影响
+
+@AP-S167 @auto:e2e
+Scenario: 未注册客户端工具时对话行为不变
+  When 对话请求不携带 tools
+  Then 请求不携带客户端工具定义，模型直接文本回答，不产生客户端工具调用事件
+  And 现有对话链路（含 ui_ 工具与审批流）行为与接线前一致
+
+@AP-S168 @auto:e2e
+Scenario: 连续多轮客户端工具与续轮上限
+  Given 模型在收到第一次工具结果后再次发起客户端工具调用
+  Then 前端执行器连续执行两次，续轮循环正确收敛为最终回答（三轮模型请求、两条工具结果）
+  And 客户端工具调用轮与续轮均以 RUN_FINISHED 正常收尾（该事件是续跑门控）
+  And 续轮有上限（5 轮）防模型循环调用，超限时中止并报错
+  And run 出错或用户中止（无收尾事件）时不再续轮、不执行已收集的调用，站内不触发完成回调
 ```

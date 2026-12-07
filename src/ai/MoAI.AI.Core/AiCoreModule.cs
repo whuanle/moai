@@ -47,6 +47,23 @@ public class AiCoreModule : IModule
         context.Services.AddKeyedSingleton<AgentSessionStore>(AppAgentConstants.AgentName, (sp, _) =>
             new AppAgentSessionStore(sp.GetRequiredService<IServiceScopeFactory>()));
 
+        // 子系统 AG-UI 模型面：keyed 派发 Agent + 零持久化会话存储（每请求按头装配模型壳）
+        context.Services.AddKeyedSingleton<AIAgent>(SubsystemAguiEndpointMapper.AgentName, (sp, _) =>
+        {
+            var loggerFactory = sp.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>();
+            var shell = new ChatClientAgent(
+                new MoAI.AI.Services.NoopChatClient(),
+                new ChatClientAgentOptions { Name = SubsystemAguiEndpointMapper.AgentName },
+                loggerFactory);
+
+            return new SubsysGateway.SubsystemAguiDispatcher(
+                shell,
+                sp.GetRequiredService<IServiceScopeFactory>(),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SubsysGateway.SubsystemAguiDispatcher>>());
+        });
+        context.Services.AddKeyedSingleton<AgentSessionStore>(SubsystemAguiEndpointMapper.AgentName, (_, _) =>
+            new SubsysGateway.SubsystemAguiSessionStore());
+
         // ACP 运行注册表：session/cancel 跨请求中断进行中的一轮对话（单例共享）
         context.Services.AddSingleton<MoAI.AI.Acp.AppAcpRunRegistry>();
 

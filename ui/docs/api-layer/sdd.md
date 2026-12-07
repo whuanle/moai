@@ -13,7 +13,8 @@ ui/src/api/
 ├── account.ts       # 账号自助封装（改资料/改密/头像/绑定）
 ├── settings.ts      # 设置域（含 SettingKeys 常量映射）
 ├── oauthconnect.ts  # 渠道 CRUD 封装
-└── usermanage.ts    # 用户管理封装（服务端分页 + RSA 改密）
+├── usermanage.ts    # 用户管理封装（服务端分页 + RSA 改密）
+└── agentChat.ts     # AG-UI 对话层（HttpAgent 工厂 + 事件消费 + 客户端工具续轮循环，不走 Kiota）
 ```
 
 `ui/scripts/sync-api.mjs` 负责再生成；错误提示 UI 在 `ui/src/design-system/components/Feedback/error.ts`。
@@ -58,8 +59,15 @@ cd ui && npm run syncapi [openapi-url]   # 默认 http://127.0.0.1:5000/openapi/
 | settings.ts | 鉴权 | settings get/put + SettingKeys 常量 |
 | oauthconnect.ts | 鉴权 | 渠道 CRUD；update 回填 oAuthConnectionId（路径参数） |
 | usermanage.ts | 鉴权 | 用户治理五接口；`UserListItem.id` 为 `string \| number`——Kiota 将 int64 映射为 string，封装层吸收 |
+| agentChat.ts | **不走 Kiota**（AG-UI 走 HttpAgent SSE，决策 D9） | 应用对话 AG-UI 客户端工厂与事件消费（见下节） |
 
 约定：页面禁止直接 import `@/api/client/**` 生成物，一律经封装层（[@FE-API-S11](./bdd.md#fe-api-s11)）。
+
+## AG-UI 对话层（agentChat.ts）
+
+- `createAppChatAgent(appId, threadId, options)`：`HttpAgent` 工厂，指向 `/api/agent/{appId}/chat`；请求头经 options 下发（审批模式/草稿/ui_ 工具开关/模型/团队智能体，契约见 [../../../docs/protocol/agui.md](../../../docs/protocol/agui.md) §2）。`runAppChat(agent, text, handlers, options?)`：消费 SSE 事件流（多段正文按 messageId 累积拼接）。
+- **客户端工具（前端注册 tool）**：`AgentClientTool { name, description, parameters?, execute(args) }`——定义随 `RunAgentInput.tools` 透传给模型（execute 剥离不上传），模型发起调用后本端执行、结果消息**增量回传**续轮（服务端权威历史已含本轮 user 与模型调用，全量回传会重复落历史），循环直到无待执行调用或 5 轮上限；执行器抛错/未注册序列化 `{ error }` 回传不中断对话；服务端工具（call_tool/ui_*/subagent_*）不触发续轮；`handlers.onClientToolResult` 供页面展示。行为场景 [@AP-S163](../../../docs/app/bdd.md#ap-s163)~[@AP-S168](../../../docs/app/bdd.md#ap-s168)（vitest 映射见 app tdd）。
+- widget（`ui/src/embed/widget.ts`）为**自包含**同契约实现（不引 agentChat.ts——避免把 zustand store/Env 打进 embed 产物）：`WidgetOptions.tools` + `onToolCall`，行为场景 [@EA-S25](../../../docs/app/bdd.md#ea-s25)~[@EA-S27](../../../docs/app/bdd.md#ea-s27)。
 
 ## 已知问题（5000 遗留值，如实记录）
 

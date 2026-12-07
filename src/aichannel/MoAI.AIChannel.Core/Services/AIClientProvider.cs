@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.ClientModel.Primitives;
 using Anthropic;
 using Google.GenAI;
 using Google.GenAI.Types;
@@ -51,13 +52,13 @@ public class AIClientProvider : IEmbeddingGeneratorProvider, IChatClientProvider
     }
 
     /// <inheritdoc/>
-    public Task<IChatClient> GetChatClientAsync(AiModelEntity model, AiChannelEntity channel, CancellationToken cancellationToken = default)
+    public Task<IChatClient> GetChatClientAsync(AiModelEntity model, AiChannelEntity channel, CancellationToken cancellationToken = default, IReadOnlyList<PipelinePolicy>? perCallPolicies = null)
     {
         var protocol = (AIProtocolFamily)channel.ProtocolFamily;
         return protocol switch
         {
             AIProtocolFamily.OpenAIChatCompletions or AIProtocolFamily.OpenAIResponses
-                => Task.FromResult(BuildOpenAIChatClient(model, channel)),
+                => Task.FromResult(BuildOpenAIChatClient(model, channel, perCallPolicies)),
             AIProtocolFamily.AnthropicMessages
                 => Task.FromResult(BuildAnthropicChatClient(model, channel)),
             AIProtocolFamily.GoogleGemini
@@ -178,9 +179,9 @@ public class AIClientProvider : IEmbeddingGeneratorProvider, IChatClientProvider
         return new GeminiEmbeddingGenerator(channel.ApiKey, model.ModelId, NullLogger.Instance);
     }
 
-    private static IChatClient BuildOpenAIChatClient(AiModelEntity model, AiChannelEntity channel)
+    private static IChatClient BuildOpenAIChatClient(AiModelEntity model, AiChannelEntity channel, IReadOnlyList<PipelinePolicy>? perCallPolicies = null)
     {
-        var client = CreateOpenAIClient(channel);
+        var client = CreateOpenAIClient(channel, perCallPolicies);
         return client.GetChatClient(model.ModelId).AsIChatClient();
     }
 
@@ -206,17 +207,35 @@ public class AIClientProvider : IEmbeddingGeneratorProvider, IChatClientProvider
         return new Client(apiKey: channel.ApiKey, httpOptions: httpOptions).AsIChatClient(model.ModelId);
     }
 
-    private static OpenAIClient CreateOpenAIClient(AiChannelEntity channel)
+    /// <summary>
+    /// 渠道调用共享 HttpClient（无限超时）：与管道 NetworkTimeout 双层解除 SDK 默认 100s 上限——
+    /// 思考型模型单次推理常超 100s，超时掐流在下游表现为回答静默中断。生命周期上限由调用方的
+    /// 每轮总时长/空闲看门狗管理（与 BI 子系统网关客户端同口径）.
+    /// </summary>
+    private static readonly HttpClient ChannelHttpClient = new() { Timeout = Timeout.InfiniteTimeSpan };
+
+    private static OpenAIClient CreateOpenAIClient(AiChannelEntity channel, IReadOnlyList<PipelinePolicy>? perCallPolicies = null)
     {
         var credential = new System.ClientModel.ApiKeyCredential(channel.ApiKey);
-        if (string.IsNullOrWhiteSpace(channel.BaseUrl))
+        var options = new OpenAIClientOptions
         {
-            return new OpenAIClient(credential);
+            // 5 分钟：覆盖思考型模型合法长推理；渠道真挂死 5 分钟内可见收口（与 BI 网关客户端同口径）
+            NetworkTimeout = TimeSpan.FromMinutes(5),
+            Transport = new HttpClientPipelineTransport(ChannelHttpClient),
+        };
+        if (!string.IsNullOrWhiteSpace(channel.BaseUrl))
+        {
+            options.Endpoint = new Uri(channel.BaseUrl.TrimEnd('/'));
         }
 
-        return new OpenAIClient(credential, new OpenAIClientOptions
+        if (perCallPolicies != null)
         {
-            Endpoint = new Uri(channel.BaseUrl.TrimEnd('/')),
-        });
+            foreach (var policy in perCallPolicies)
+            {
+                options.AddPolicy(policy, PipelinePosition.PerCall);
+            }
+        }
+
+        return new OpenAIClient(credential, options);
     }
 }

@@ -1059,3 +1059,59 @@ Feature: 子系统能力开放面与应用绑定
     When 装配应用工具
     Then 不产出 S 的工具（其余工具不受影响），团队面概览 online=false 附错误信息
 
+
+
+Feature: 子系统模型网关 tools 透传（v2，2026-12-02）
+  @SUB-S130 @auto:e2e
+  Scenario: tools 声明透传且模型发起 function_call
+    Given 接入具备 ai:invoke 且所用模型渠道支持函数调用
+    When POST /api/subsys/ai/v1/responses 携带 tools:[{type:"function",name,description,parameters}] 并指示模型调用该工具
+    Then 网关把声明透给模型（只声明不执行）；流式响应透出 function_call 输出项
+      （response.output_item.added(type=function_call) → function_call_arguments.delta* → arguments.done → output_item.done），
+      非流式响应 output 数组在 message 项后含 function_call 项；网关自身不执行工具
+
+  @SUB-S131 @auto:e2e
+  Scenario: 工具循环历史回传进模型上下文
+    Given 调用方已执行 function_call 并取得结果
+    When 下一轮以全量 input 回传（含 function_call 与 function_call_output 项）
+    Then 网关把历史调用与结果映射进模型上下文，模型可基于工具结果继续对话（agent 编排仍由子系统自建）
+
+  @SUB-S132 @auto:e2e
+  Scenario: 模型目录按团队可用口径过滤
+    Given 平台存在团队渠道模型、公开模型与授权模型
+    When GET /api/subsys/system/models/list?teamId=<团队id>
+    Then 返回该团队可用口径子集（团队自有渠道 ∪ 公开模型 ∪ 授权模型，与模型网关解析口径一致）；
+      不带 teamId 时仍返回全量目录（存量调用方不受影响）
+
+  @SUB-S133 @auto:e2e
+  Scenario: 临时会话多轮（conversation 请求头）
+    Given 接入具备 ai:invoke
+    When 轮 1 携带 X-Moai-Conversation-Id 发送增量 input，轮 2 仅发送本轮新消息
+    Then 网关在 Redis 热态合并历史后全量发上游（模型可见前轮上下文），模型输出追加回热态；
+      零落库、TTL 2h 滑动；X-Moai-Conversation-Reset=1 时热态清空重建；
+      不带会话头的请求仍为无状态全量（存量行为不变）
+
+  @SUB-S134 @auto:e2e
+  Scenario: 强制思考模型使用兼容的快速模式
+    Given 子系统选择了必须思考的 GLM 模型
+    When 子系统请求快速模式
+    Then 网关降低推理强度而不禁用模型必需的思考，并正常返回工具或文本结果
+
+  @SUB-S135 @auto:e2e
+  Scenario: 系统模型调用与系统目录口径一致
+    Given 系统级接入可查询模型目录且模型和渠道均启用
+    When 接入以系统资源模式调用模型
+    Then 模型可被调用且用量归属该接入，不依赖任意团队的授权
+
+  @SUB-S136 @auto:e2e
+  Scenario: 团队模型限制不因系统资源模式放宽
+    Given 某启用模型对指定团队不可用
+    When 接入以该团队的资源模式调用模型
+    Then 模型调用被拒绝
+
+  @SUB-S137 @auto:e2e
+  Scenario: 显式无效团队不回退系统资源
+    Given 接入提供了无效团队上下文
+    When 接入调用模型
+    Then 请求被拒绝且不调用模型渠道
+```

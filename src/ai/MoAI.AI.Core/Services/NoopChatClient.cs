@@ -9,7 +9,7 @@ namespace MoAI.AI.Services;
 /// <summary>
 /// 动态派发 Agent 的占位对话客户端：仅用于构造会话壳 Agent，不应被实际调用.
 /// </summary>
-internal sealed class NoopChatClient : IChatClient
+public sealed class NoopChatClient : IChatClient
 {
     /// <inheritdoc/>
     public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)

@@ -380,6 +380,7 @@
 - **调试会话残留热态**：调试会话在 Redis 的消息/快照沿用 24h TTL，注册表 2h 过期后不可再解析，键随 TTL 自然清理；不做服务端即时销毁。
 - **调试会话归属仅按 UserId 校验**：注册表未存 `UserType`，与正式会话的归属校验等价；如后续需唯一用户类型可扩展。
 - **开场白仅内部 Web 聊天页与调试面板消费**：外部悬浮组件（widget）与飞书入口尚未读取 `openingStatement`，如需一致体验需在各入口分别接入；开场白不进模型上下文，改配即时生效（下一个新会话即可见）。
+- **客户端工具多轮会话的历史回放保真度**（2026-12-02）：连续多轮客户端工具场景下，先前轮次的工具结果经会话历史回放到后续模型请求时内容为空串（本轮增量结果不受影响）——MAF AGUI 包会话序列化缺口，MoAI 侧无代码参与；单轮闭环与「本轮调用→本轮续轮」完全正常。诊断项见 `local-dev/agui-client-tool-e2e.mjs` INFO 行，协议注记见 [../protocol/agui.md](../protocol/agui.md) §8。
 
 ## 增量设计（2026-09-23：应用绑定分类 + 市场搜索/分类过滤）
 
@@ -529,3 +530,11 @@
 - **各模型 token 趋势**（[@AP-S145](./bdd.md#ap-s145)）：响应增 `ModelTokenSeries`。数据源零新增计数器——统一日表 `ai-model-usage` 行的 `resource_id` 存复合 key `v1:{modelId}:{teamId}:{userId}:{useType}:{useResourceId}:{metric}`，以 `resource_id LIKE '%:{appIdN}:total'` 后缀唯一锚定该应用的模型总 token 行（N 格式 Guid 无冒号，后缀段位无歧义），`Database.SqlQuery<FormattableString>` 原生 SQL 按 `usage_date + split_part(resource_id,':',2)` 聚合（返回行数=天数×模型数，规避 hour 粒度行放大）；内存取区间合计 top 8 并零填充完整区间。**趋势响应整体 1 分钟缓存**（新 `AppUsageTrendCache`，key 含 days）。
 - **前端**：默认模型芯片加「默认」徽标（colorPrimaryBg/colorPrimary）；零用量配置芯片弱化态（虚线边+弱底色+「暂无调用」）；趋势卡新增「各模型 Token 消耗趋势」gpt-vis `Line` 分组折线（palette 传 chartColors 且序列按芯片顺序重排——折线颜色与芯片色点一一对应）；**坑：两图表并发动态 import 同一被 mock 模块时第二个 import 会绕过 vitest mock 打到真实 CJS 模块（module is not defined）——改模块级单飞 `loadGptVis()` 共享同一 in-flight import**。Kiota 对 `DateOnly` 生成 `{year,month,day}` 对象类型（非字符串），封装层 `toDateText` 归一化兼容两种形态。i18n 增 modelDefaultBadge/modelNoUsage/trendModelTitle/trendModelEmpty（zh/en）。
 - **验证**：app-e2e（AP-43f 字段存在 + AP-99f1 默认模型标记 + AP-99f2 趋势序列落库轮询）、app-usecount-e2e 23/23（AU-07j 空序列）、AppMonitorSection vitest 6 用例（默认徽标/零态/多折线对齐）。
+
+## 增量设计（2026-12-02：AG-UI 对话客户端工具，前端注册 tool 接线）
+
+- **动机与定位**：AG-UI 协议的客户端工具（前端在 `RunAgentInput.tools` 声明、模型发起调用后前端执行、结果回传续轮）在 AGUI.Server 包层已就绪但产品从未接线——`runAppChat` 恒传空对象、widget 不消费 `TOOL_CALL_*`。本轮把三类入口（站内 `/api/agent`、外部面 `/api/teamres/agent`、widget）全链路接通；**后端零代码改动**（透传由 MAF AGUI 承载），协议契约真源 [../protocol/agui.md](../protocol/agui.md)（端点鉴权矩阵/请求头/事件目录/工具契约/审批旁路/已知限制一册收拢）。
+- **站内机制层**（`ui/src/api/agentChat.ts`）：新增 `AgentClientTool { name, description, parameters?, execute(args) }`（execute 剥离不上传）与 `runAppChat` 第 4 参 `{ clientTools }`（向后兼容）。续轮循环：每轮 `runAgent({ tools })` → 收集命中注册表的 `TOOL_CALL_END` 调用（按 toolCallId 去重）→ 本端执行（抛错序列化 `{error}`、未注册执行器同样回 error，对话不中断）→ `setMessages(仅工具结果消息)` 续轮 → 无待执行调用或达 5 轮上限收尾（`onDone` 仅在全部轮次正常结束时触发一次；run 出错或用户中止均不再续轮且不触发）；新增 `onClientToolResult` 回调。**服务端工具（call_tool/ui_*/subagent_*）不在注册表内不触发续轮**。站内按产品决策只给机制不内置工具（AppChat/AppDebugChat 现有调用零改动）。
+- **widget 宿主页工具**（`ui/src/embed/widget.ts`）：`WidgetOptions` 增 `tools: WidgetToolDef[]` 与 `onToolCall({ id, name, args })`；自实现同一续轮循环（**不引 agentChat.ts**——会拽入 zustand store/Env 进 embed 产物）；消息流内联工具状态条（running→done/failed 两态，自绘 DOM+CSS，无 antd）。事件消费面维持原样（`REASONING_*`/正文流），工具仅消费 `TOOL_CALL_END` 定稿驱动状态条。
+- **契约要点**（详见协议文档 §4）：续轮 `messages` 只回传工具结果消息（服务端 `AppAgentSessionStore` 权威管理历史，全量回传会重复落历史）；**跨轮正文累计交付**（`onDelta`/气泡缓冲跨轮不清空，续轮事件按新 messageId 入桶——两端消费方均为整体替换语义，清空会丢工具调用前正文）；**可继续门控**：循环以「收到 `RUN_FINISHED` 且有待执行调用」为续跑条件，run 出错或用户中止（abortRun 后无收尾事件）不执行已收集调用、不续轮（站内不触发 `onDone`，widget 保留已生成内容按完成收敛）；客户端工具不经服务端执行器与审批闸门（宿主页自担执行安全）；`@ag-ui/client` 0.0.59 不自动执行客户端工具（全包 0 处 execute），循环为自研。
+- **验证**：`local-dev/agui-client-tool-e2e.mjs`（[@AP-S163](./bdd.md#ap-s163)~[@AP-S168](./bdd.md#ap-s168)）23/23 零 SKIP——本地 OpenAI 兼容桩检查请求体 tools 与 role:tool 消息并回显，覆盖站内闭环（含 RUN_FINISHED 收尾门控）/历史不重复/外部面同闭环/ui_ 共存/未注册回归/连续两轮续轮；agentChat.test.ts 12/12、widget.test.ts 20/20（[@EA-S25](./bdd.md#ea-s25)~[@EA-S27](./bdd.md#ea-s27)，含用户中止不执行不续轮与跨轮正文累计用例）。**发现**：多轮客户端工具场景先前轮次工具结果经会话历史回放内容为空串（MAF AGUI 序列化缺口，见已知问题节），单轮闭环不受影响。

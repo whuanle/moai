@@ -150,23 +150,26 @@ describe('MoaiWidget token 拦截器与请求中间件', () => {
   })
 })
 
-/** AG-UI 客户端桩：捕获实例与订阅回调，runAgent 挂起由测试手动驱动（流式/停止用） */
+/** AG-UI 客户端桩：捕获实例与订阅回调，runAgent 挂起由测试手动驱动（流式/停止/工具续轮用） */
 vi.mock('@ag-ui/client', () => {
   const instances: {
     abortRun: ReturnType<typeof vi.fn>
     setMessages: ReturnType<typeof vi.fn>
     subscriber: Record<string, (arg: unknown) => void>
     resolve: (value: unknown) => void
+    paramsList: unknown[]
   }[] = []
   class HttpAgent {
     abortRun = vi.fn()
     setMessages = vi.fn()
     subscriber: Record<string, (arg: unknown) => void> = {}
     resolve: (value: unknown) => void = () => {}
+    paramsList: unknown[] = []
     constructor(public config: { url: string; headers: Record<string, string>; threadId: string }) {
       instances.push(this as never)
     }
-    runAgent(_params: unknown, subscriber: Record<string, (arg: unknown) => void>) {
+    runAgent(params: unknown, subscriber: Record<string, (arg: unknown) => void>) {
+      this.paramsList.push(params)
       this.subscriber = subscriber
       return new Promise((resolve) => { this.resolve = resolve })
     }
@@ -175,7 +178,7 @@ vi.mock('@ag-ui/client', () => {
 })
 
 async function lastAgent() {
-  const mod = (await import('@ag-ui/client')) as unknown as { __instances: { config: { url: string; headers: Record<string, string>; threadId: string }; abortRun: ReturnType<typeof vi.fn>; subscriber: Record<string, (arg: { event: { messageId?: string; delta?: string } }) => void>; resolve: (v: unknown) => void }[] }
+  const mod = (await import('@ag-ui/client')) as unknown as { __instances: { config: { url: string; headers: Record<string, string>; threadId: string }; abortRun: ReturnType<typeof vi.fn>; subscriber: Record<string, (arg: { event: Record<string, unknown>; toolCallName?: string; toolCallArgs?: Record<string, unknown> }) => void>; resolve: (v: unknown) => void; setMessages: ReturnType<typeof vi.fn>; paramsList: unknown[] }[] }
   return mod.__instances[mod.__instances.length - 1]
 }
 
@@ -417,5 +420,194 @@ describe('MoaiWidget 流式对话交互', () => {
     const link = body.querySelector('a')!
     expect(link.getAttribute('href')).toBe('https://example.com')
     expect(link.getAttribute('rel')).toContain('noopener')
+  })
+})
+
+describe('MoaiWidget 宿主页工具（客户端工具）', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** 挂载带宿主页工具的对话组件并进入可发送态 */
+  async function mountToolWidget(options: Partial<ConstructorParameters<typeof MoaiWidget>[0]> = {}) {
+    installFetch(async (url) => {
+      if (url.includes('/access-point')) return jsonResponse(accessPoint({ defaultOpen: true }))
+      if (url.includes('/teamres/token')) return jsonResponse({ accessToken: 'tok-1', refreshToken: 'r1', expiresIn: 3600, tokenType: 'user' })
+      if (url.includes('/session')) return jsonResponse({ value: 'sess-tool-1' })
+      throw new Error(`unexpected fetch: ${url}`)
+    })
+    const widget = new MoaiWidget({
+      appId: APP_ID,
+      server: SERVER,
+      tools: [{ name: 'get_order', description: '读取订单金额', parameters: { type: 'object', properties: { orderId: { type: 'string' } } } }],
+      ...options,
+    })
+    await widget.init()
+    await new Promise((r) => setTimeout(r, 0))
+    return widget
+  }
+
+  async function typeAndSend(widget: MoaiWidget, text: string) {
+    const shadow = (widget as unknown as { shadow: ShadowRoot }).shadow
+    const textarea = shadow.querySelector<HTMLTextAreaElement>('textarea')!
+    textarea.value = text
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await new Promise((r) => setTimeout(r, 0))
+  }
+
+  /** 回放一轮「模型调用宿主页工具」事件（widget 仅消费 TOOL_CALL_END + RUN_FINISHED；END 已含完整参数） */
+  function emitToolCall(agent: Awaited<ReturnType<typeof lastAgent>>, args: Record<string, unknown> = { orderId: 'A1' }) {
+    agent.subscriber.onToolCallEndEvent({
+      event: { toolCallId: 'tc-1', toolCallName: 'get_order' },
+      toolCallName: 'get_order',
+      toolCallArgs: args,
+    })
+    agent.subscriber.onRunFinishedEvent({ event: {} })
+    agent.resolve({})
+  }
+
+  it('工具定义随请求透传，模型调用后经 onToolCall 执行并回传结果续轮', async () => {
+    const onToolCall = vi.fn(async (call: { args: Record<string, unknown> }) => ({ amount: 99, args: call.args }))
+    const widget = await mountToolWidget({ onToolCall })
+    await typeAndSend(widget, '查订单 A1')
+
+    const shadow = (widget as unknown as { shadow: ShadowRoot }).shadow
+    const agent = await lastAgent()
+    // 第一轮 runAgent 携带工具定义
+    expect(agent.paramsList[0]).toEqual({
+      tools: [{ name: 'get_order', description: '读取订单金额', parameters: { type: 'object', properties: { orderId: { type: 'string' } } } }],
+    })
+
+    emitToolCall(agent)
+    await new Promise((r) => setTimeout(r, 0))
+    // 执行器被调 + 状态条进入完成态
+    expect(onToolCall).toHaveBeenCalledWith({ id: 'tc-1', name: 'get_order', args: { orderId: 'A1' } })
+    expect(shadow.querySelector('.tool-chip.done')!.textContent).toContain('已完成')
+    // 增量回传：第二次 setMessages 只有工具结果消息（服务端权威历史已含 user 与模型调用）
+    expect(agent.setMessages).toHaveBeenCalledTimes(2)
+    const delta = agent.setMessages.mock.calls[1][0]
+    expect(delta).toEqual([
+      { id: expect.any(String), role: 'tool', toolCallId: 'tc-1', content: JSON.stringify({ amount: 99, args: { orderId: 'A1' } }) },
+    ])
+    // 第二轮续跑仍携带工具定义
+    expect((agent.paramsList[1] as { tools: unknown[] }).tools).toHaveLength(1)
+
+    // 续轮回答完成后正常收尾
+    agent.subscriber.onTextMessageContentEvent({ event: { messageId: 'm1', delta: '订单 A1 金额 99 元' } })
+    agent.subscriber.onRunFinishedEvent({ event: {} })
+    agent.resolve({})
+    await new Promise((r) => setTimeout(r, 0))
+    expect(shadow.querySelector('.messages')!.textContent).toContain('订单 A1 金额 99 元')
+    expect(shadow.querySelector('.msg.done')).toBeTruthy()
+  })
+
+  it('执行器抛错时错误序列化回传且状态条转失败态，续轮不中断', async () => {
+    const onToolCall = vi.fn(async () => {
+      throw new Error('宿主页拒绝读取')
+    })
+    const widget = await mountToolWidget({ onToolCall })
+    await typeAndSend(widget, '查订单')
+
+    const shadow = (widget as unknown as { shadow: ShadowRoot }).shadow
+    const agent = await lastAgent()
+    emitToolCall(agent)
+    await new Promise((r) => setTimeout(r, 0))
+
+    expect(shadow.querySelector('.tool-chip.failed')!.textContent).toContain('执行失败')
+    const delta = agent.setMessages.mock.calls[1][0]
+    expect(delta[0].content).toBe(JSON.stringify({ error: '宿主页拒绝读取' }))
+
+    agent.subscriber.onTextMessageContentEvent({ event: { messageId: 'm1', delta: '抱歉，无法读取订单。' } })
+    agent.subscriber.onRunFinishedEvent({ event: {} })
+    agent.resolve({})
+    await new Promise((r) => setTimeout(r, 0))
+    expect(shadow.querySelector('.messages')!.textContent).toContain('无法读取订单')
+  })
+
+  it('声明工具但未提供 onToolCall 时回传未注册错误', async () => {
+    const widget = await mountToolWidget()
+    await typeAndSend(widget, '查订单')
+
+    const shadow = (widget as unknown as { shadow: ShadowRoot }).shadow
+    const agent = await lastAgent()
+    emitToolCall(agent)
+    await new Promise((r) => setTimeout(r, 0))
+
+    const delta = agent.setMessages.mock.calls[1][0]
+    expect(delta[0].content).toBe(JSON.stringify({ error: '该工具未注册宿主页执行器 / No host executor registered for this tool' }))
+    expect(shadow.querySelector('.tool-chip.failed')).toBeTruthy()
+    agent.subscriber.onRunFinishedEvent({ event: {} })
+    agent.resolve({})
+  })
+
+  it('用户中止（无 RUN_FINISHED）后不执行已收集的工具、不续轮', async () => {
+    const onToolCall = vi.fn(async () => ({ ok: true }))
+    const widget = await mountToolWidget({ onToolCall })
+    await typeAndSend(widget, '查订单')
+
+    const shadow = (widget as unknown as { shadow: ShadowRoot }).shadow
+    const agent = await lastAgent()
+    // 模拟点击停止：工具调用事件已到但 abortRun 后 runAgent 直接返回，无 RUN_FINISHED
+    agent.subscriber.onToolCallEndEvent({
+      event: { toolCallId: 'tc-1', toolCallName: 'get_order' },
+      toolCallName: 'get_order',
+      toolCallArgs: { orderId: 'A1' },
+    })
+    agent.resolve({})
+    await new Promise((r) => setTimeout(r, 0))
+
+    expect(onToolCall).not.toHaveBeenCalled()
+    expect(agent.setMessages).toHaveBeenCalledTimes(1)
+    expect(shadow.querySelectorAll('.tool-chip').length).toBe(0)
+    // 保留现场并按完成收敛（与中止既有语义一致）
+    expect(shadow.querySelector('.msg.done')).toBeTruthy()
+  })
+
+  it('服务端工具（call_tool 元工具）不触发续轮', async () => {
+    const onToolCall = vi.fn()
+    const widget = await mountToolWidget({ onToolCall })
+    await typeAndSend(widget, '跑段代码')
+
+    const shadow = (widget as unknown as { shadow: ShadowRoot }).shadow
+    const agent = await lastAgent()
+    agent.subscriber.onToolCallEndEvent({
+      event: { toolCallId: 'tc-9', toolCallName: 'call_tool' },
+      toolCallName: 'call_tool',
+      toolCallArgs: { toolName: 'sandbox_run_code' },
+    })
+    agent.subscriber.onRunFinishedEvent({ event: {} })
+    agent.resolve({})
+    await new Promise((r) => setTimeout(r, 0))
+
+    expect(onToolCall).not.toHaveBeenCalled()
+    expect(agent.setMessages).toHaveBeenCalledTimes(1)
+    expect(shadow.querySelectorAll('.tool-chip').length).toBe(0)
+    expect(shadow.querySelector('.msg.done')).toBeTruthy()
+  })
+
+  it('模型反复调用宿主页工具时按轮次上限中止', async () => {
+    const onToolCall = vi.fn(async () => ({ ok: true }))
+    const widget = await mountToolWidget({ onToolCall })
+    await typeAndSend(widget, '查订单')
+
+    const shadow = (widget as unknown as { shadow: ShadowRoot }).shadow
+    const agent = await lastAgent()
+    // 首轮 + 5 轮续轮（每轮都回放工具调用），第 6 次挂起后触顶中止
+    for (let i = 0; i < 6; i += 1) {
+      emitToolCall(agent)
+      await new Promise((r) => setTimeout(r, 0))
+    }
+    expect(agent.paramsList).toHaveLength(6)
+    expect(onToolCall).toHaveBeenCalledTimes(5)
+    expect(shadow.querySelector('.msg.done')).toBeTruthy()
+    // 不再有第 7 轮
+    agent.resolve({})
+    await new Promise((r) => setTimeout(r, 0))
+    expect(agent.paramsList).toHaveLength(6)
   })
 })

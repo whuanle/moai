@@ -46,6 +46,7 @@
   5. **刷新与吊销**：`POST /api/teamres/token/refresh`；用户禁用、应用停用/撤回发布或关闭访问点后，刷新即 401/403。
 - **访问点（外部/内部应用工作台 `access` 分区）**：配置面板标题/欢迎语/占位/主题色/位置/按钮文案/头像/尺寸/默认展开/启用。外部应用展示匿名嵌入片段（`<script data-app-id>`）与对话端点；内部应用展示 token 颁发端点、AG-UI 直连示例（含 refresh）与组件 `tokenProvider` 示例。提供「下载组件 JS」按钮（`/embed/moai-widget.js`，下载后可改造自托管）。嵌入代码 `src` 指向**站点自身源**的 `/embed/moai-widget.js`；前后端分离部署可在 script 上加 `data-server` 显式指向后端。
 - **组件生产接入（token 拦截器，[@EA-S20](./bdd.md#ea-s20)）**：宿主页引组件 JS 后调 `MoaiWidget.mount({ appId, server, tokenProvider: async () => 业务后端返回的 accessToken })`——外部应用返回匿名 token，内部应用返回访问用户 token（业务后端持系统级凭据调 `/api/subsys/system/app-tokens`），key 不落前端；组件对过期 token 自动续期。`onRequest` 中间件可改写组件全部 API 请求（加头/整体代理到业务后端）。内部应用必须配置 `tokenProvider`，否则组件直接提示。
+- **宿主页注册工具（客户端工具，[@EA-S25](./bdd.md#ea-s25)~[@EA-S27](./bdd.md#ea-s27)）**：让应用读取宿主页数据/操作宿主页——挂载时传 `tools: [{ name, description, parameters? }]` 与 `onToolCall: async ({ id, name, args }) => 结果`；模型调用时组件在消息流展示状态条并在宿主页运行执行器、结果回传模型续轮作答（5 轮上限，抛错自动序列化 `{error}` 不中断对话）。协议契约真源：[../protocol/agui.md](../protocol/agui.md) §4；执行安全由宿主页自担（客户端工具不经服务端审批闸门）。站内对话侧机制见 `ui/src/api/agentChat.ts` 的 `runAppChat(..., { clientTools })`（站内不内置工具）。
 
 ## 3. 常见问题
 
@@ -67,6 +68,7 @@
 | `MoaiWidget.mount is not a function` | 宿主页引入的不是本轮产物（缺全局 API），`cd ui && npm run build:embed` 重建后再引；自托管副本需同步重新下载 |
 | 组件报「初始化失败」，控制台有 CORS preflight 报错 | 多为 `file://`/沙箱宿主页（`Origin: null`）或跨源环境：后端 CORS 已 `AllowAnyOrigin` 直接可用；开发期经 Vite 代理时须保持 `vite.config.ts` 的 `server.cors: false`（内置 cors 只放行 localhost 系 origin，会抢答 null origin 预检且不带 ACAO）。后端重启中代理会回 502 `backend_unreachable`，稍后重试即可 |
 | 组件报「发送失败」 | ① 控制台看 `[moai-widget]` 与网络面板：token/会话接口是否 200；② 旧版组件在非安全上下文（http 局域网 IP、about:blank 等，无 `crypto.randomUUID`）发送必失败，重建产物（`npm run build:embed`）后即修复；③ 模型渠道间歇性错误（如腾讯 MaaS 400001）也会以发送失败呈现，重试或换模型 |
+| 组件消息流出现红色「工具 xx 执行失败」 | 宿主页 `onToolCall` 抛错或声明了工具但未提供执行器——错误已回传模型继续作答；检查宿主页执行器与 `tools` 声明是否配套（[@EA-S26](./bdd.md#ea-s26)） |
 | 直接浏览器打开对话端点返回 401 invalid_token | 正常行为（[@EA-S1](./bdd.md#ea-s1)）：`/api/teamres` 一律需 token（匿名开放≠免 token）；按返回体提示先 `POST /api/teamres/token` 换 token（外部应用 body 仅传 `appId`；内部应用需访问用户 token），或直接用悬浮组件（自动处理） |
 | 对话模型下拉为空 | 该团队还没有可用模型（无公开模型、也没有授权给本团队的私有模型）；先让管理员在「AI 渠道/模型管理」页授权 |
 | 应用卡片「N 次使用」/使用分析「累计使用次数」不增长 | 计数为异步：会话创建推 Redis `counter:app-usage`，Hangfire「counter」任务每分钟批量落库（最多滞后约 1 分钟）。长时间不增长依次查：① Hangfire 面板 counter 周期任务是否在跑；② Redis 中 `counter:app-usage` 是否持续堆积（落库失败会保留待重试）；③ 调试会话与已删会话本就不计数/不回退（[@AP-S100](./bdd.md#ap-s100)~[@AP-S103](./bdd.md#ap-s103)） |
@@ -111,6 +113,7 @@
 1. `dotnet build src/MoAI/MoAI.csproj` → 0 error，`cd src/MoAI && dotnet run`
 2. `node local-dev/app-e2e.mjs` → 227/227 PASS（含 AP-43 应用用量监控 汇总/按模型/权限，AP-42 应用对话日志 分页/过滤/权限/消息详情，AP-40 调试会话创建/角色与类型门禁/不落库、AP-45 对话开场白 配置回读/详情下发/权限与校验，AP-54 发布配置快照双轨，AP-57 快捷输入，AP-58/AP-59 流程应用绑定与对话调用工具，AP-60 审批策略，AP-100~104 上下文压缩 默认值/auto·custom 往返/校验 400，及 AP-13e~y 外部应用/应用接入/应用广场；AP-20 需本地库存在可授权的私有模型，脚本用 root 管理员临时授权给 E2E 团队；无 admin 账号时自动跳过绑定用例）
 2b. `node local-dev/agent-app-tool-e2e.mjs` → 21/21 PASS（AP-109~S111 Agent 应用绑定为工具：校验/环防护/无头单轮调用/解绑下线，内置桩模型零依赖；存量库需先执行 asserts/app_agent_config_agent_apps.sql 补列）
+2d. `node local-dev/agui-client-tool-e2e.mjs` → 23/23 PASS（@AP-S163~S168 AG-UI 客户端工具：定义透传/事件下发/前端执行回传续轮/RUN_FINISHED 收尾门控/历史不重复/外部面同闭环/ui_ 共存/未注册回归/连续续轮与上限；内置桩模型零依赖）
 2c. `node local-dev/internal-app-access-e2e.mjs` → 内部应用访问点身份穿透（@IA-S1~S17 + 隐藏连接器 @OC-S31，假凭证+桩模型零外部依赖；存量库需先执行 asserts/oauth-connection-visible.sql 补列）
 3. `cd ui && CODEBUDDY_SAFE_DELETE_ENABLED=0 npm run syncapi && npm run typecheck && npm run lint && npm run test` 全绿（`syncapi` 需后端运行中）
 4. 浏览器：进入某团队 →「应用」新建 Agent/流程应用（可带头像、可开「公开到平台」）→ 点卡片右上角「管理」→ 在**同一页**左栏改基础信息（保存信息）、右栏选对话模型 + 勾插件/知识库 + 填提示词（保存配置）→ 换头像；再用 Member 账号确认其团队页只有 信息/应用/知识库 且应用卡片只读（无「管理」）
@@ -128,6 +131,7 @@
 | 2026-09-11 | 应用管理页改**单页左右分栏**（去掉左侧菜单与 `:section?` 路由，决策 D21），右栏新增**对话模型**选择（取值 = 团队可用网关模型，服务端复核越权 400，决策 D22）；后端 0 error、E2E **55/55 PASS**、前端 vitest **232/232（40 文件）**、`tsc`/`eslint` 0 error |
 | 2026-09-17 | 对话开场白：配置开关 + 内容随 agent-config 保存，应用详情下发（成员可读），聊天页/调试面板新会话展示；后端 0 error、E2E **121/121**、前端 vitest **310/310**、`tsc`/`eslint` 0 error |
 | 2026-11-13 | 外部应用授权退役 + 内部应用访问点身份穿透（D57）：外部应用一律匿名开放；内部应用访问点须访问用户 token，系统接口按第三方绑定换发；隐藏连接器；`internal-app-access-e2e` 全绿、`app-e2e`/`external-app-e2e` 回归、前端 typecheck/lint/test 全绿 |
+| 2026-12-02 | **AG-UI 客户端工具接线（@AP-S163~S168、@EA-S25~S27）**：站内 `runAppChat` 支持 `clientTools` 续轮循环、widget 支持 `tools`/`onToolCall` 宿主页工具与状态条；协议真源 `docs/protocol/agui.md` 新建；`agui-client-tool-e2e` 22/22、agentChat/widget vitest 全绿 |
 
 ## 5. 变更记录
 

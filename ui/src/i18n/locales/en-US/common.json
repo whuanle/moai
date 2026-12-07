@@ -2286,7 +2286,9 @@
     "revealHint": "The secret is stored and transferred encrypted: it is fetched via an encrypted envelope only when you click reveal, and decrypted locally in your browser. You can view or copy it anytime.",
     "revealBtn": "Reveal secret",
     "orgScopeUpShort": " and above",
-    "orgScopeDownShort": " and below"
+    "orgScopeDownShort": " and below",
+    "notificationChannels": "Notification Channels",
+    "notificationGrantHint": "Select the notification channels this integration may use via the system notification capability (notifications:send); after saving, only the selected channels are allowed and the rest will be rejected."
   },
   "teamresKey": {
     "stateOn": "Enabled",

@@ -18,7 +18,7 @@
 
 ## 服务间协议（L1，子系统 ↔ MoAI 对外真源）
 
-- [protocol/](./protocol/README.md) — **子系统开发者按此实现**：[mesh-token](./protocol/mesh-token.md)（key→token 全网通用 + 公钥验签 + scope 目录）、[model-gateway](./protocol/model-gateway.md)（OpenAI Responses 兼容调模型）、[open-face](./protocol/open-face.md)（/api/open 能力发现 + MCP）；与 `docs/subsystem/` 冲突时以本目录为准
+- [protocol/](./protocol/README.md) — **子系统开发者按此实现**：[mesh-token](./protocol/mesh-token.md)（key→token 全网通用 + 公钥验签 + scope 目录）、[model-gateway](./protocol/model-gateway.md)（OpenAI Responses 兼容调模型）、[open-face](./protocol/open-face.md)（/api/open 能力发现 + MCP）；另含 [agui](./protocol/agui.md)（**应用对话 AG-UI 协议真源**：站内/访问点/外部应用三类入口、事件目录、客户端工具前端注册闭环、ui_ 展示工具、审批旁路——业务方前端与 widget 宿主页对接入口）；与 `docs/subsystem/` 冲突时以本目录为准
 - [api_interface.md](./api_interface.md) — 前后端对接：后端 OpenAPI → 前端 `npm run syncapi` 生成客户端
 - [cqrs-conventions.md](./cqrs-conventions.md) — 后端 CQRS 三层与 `IModelValidator` 硬约束
 - [aiplugin-authoring.md](./aiplugin-authoring.md) — 静态插件与 MoPlatform 动态插件包编写规范（发现机制、运行时接口、配置校验、流程）

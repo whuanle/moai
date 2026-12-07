@@ -1,4 +1,5 @@
 import { HttpAgent } from '@ag-ui/client'
+import type { Message } from '@ag-ui/core'
 import { Env } from '@/config/env'
 import { useAppStore } from '@/store/app'
 
@@ -67,8 +68,25 @@ export interface AgentChatHandlers {
   onWorkflowEvent?: (evt: WorkflowChatEventPayload) => void
   /** 子智能体派发过程事件（开启子代理协作且派发时产生，实时嵌套活动卡数据源） */
   onSubAgentEvent?: (evt: SubAgentChatEventPayload) => void
+  /** 客户端工具执行完成（结果已回传模型续轮；含未注册执行器与抛错序列化的兜底结果） */
+  onClientToolResult?: (info: { id: string; name: string; result: unknown }) => void
+  /** 全部轮次正常结束（含客户端工具续轮全部完成；run 出错由 onError 报告、用户中止保留现场，均不触发） */
   onDone?: () => void
   onError?: (message: string) => void
+}
+
+/**
+ * 客户端工具：前端注册、前端执行。定义（name/description/parameters）随对话请求透传给模型
+ * （execute 剥离不上传），模型发起调用后经 TOOL_CALL_* 事件下发到本端执行，
+ * 结果消息增量回传后续轮作答（闭环契约见 docs/protocol/agui.md）。
+ */
+export interface AgentClientTool {
+  name: string
+  description: string
+  /** 参数 JSON Schema（省略视为无参） */
+  parameters?: Record<string, unknown>
+  /** 前端执行器：抛错时错误序列化为 { error } 回传模型，不中断对话 */
+  execute: (args: Record<string, unknown>) => unknown | Promise<unknown>
 }
 
 /** 构建指向应用对话 AG-UI 端点（/api/agent/{appId}/chat，SSE）的客户端，threadId 即会话 id */
@@ -99,12 +117,31 @@ export function createAppChatAgent(
   })
 }
 
-/** 发送一轮用户消息并消费 AG-UI 事件流 */
+/** 客户端工具续轮上限：防止模型反复发起调用形成死循环 */
+const MAX_CLIENT_TOOL_ROUNDS = 5
+
+/**
+ * 发送一轮用户消息并消费 AG-UI 事件流。
+ * 携带 clientTools 时启用客户端工具续轮循环：一轮 run 以客户端工具调用收尾（服务端不执行此类工具，
+ * run 正常结束）后在本端逐个运行执行器，结果消息增量回传（服务端权威历史已含本轮 user 与模型调用
+ * 消息，全量回传会重复落历史），模型带结果续轮作答；call_tool 元工具、ui_ 前缀展示工具与 subagent
+ * 派发工具属服务端工具，不在注册表内不触发续轮。
+ */
 export async function runAppChat(
   agent: HttpAgent,
   text: string,
   handlers: AgentChatHandlers,
+  options?: { clientTools?: AgentClientTool[] },
 ): Promise<void> {
+  const clientTools = options?.clientTools ?? []
+  const executors = new Map(clientTools.map((tool) => [tool.name, tool.execute]))
+  // 上传给模型的纯定义（execute 剥离不上传；description 为协议必填字段）
+  const toolDefs = clientTools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    ...(tool.parameters ? { parameters: tool.parameters } : {}),
+  }))
+
   agent.setMessages([{ id: crypto.randomUUID(), role: 'user', content: text }])
 
   // textMessageBuffer 是「按 messageId」的缓冲：模型一轮内可能产出多段文本
@@ -112,8 +149,71 @@ export async function runAppChat(
   const segments = new Map<string, string>()
   const emit = () => handlers.onDelta?.([...segments.values()].join(''))
 
+  for (let round = 0; ; round++) {
+    // segments 跨轮不清空：续轮事件按新 messageId 入桶，onDelta 始终交付「工具调用前正文 + 续轮正文」的累计视图
+    const roundResult = await runAgentRound(agent, toolDefs, handlers, emit, segments)
+    // run 出错（已由 onError 报告）或用户中止（abortRun 后 runAgent 直接返回，无 RUN_FINISHED）：
+    // 不执行已收集的调用、不续轮、不触发 onDone
+    if (!roundResult.finished) return
+    if (roundResult.pending.length === 0) {
+      handlers.onDone?.()
+      return
+    }
+    if (round >= MAX_CLIENT_TOOL_ROUNDS) {
+      handlers.onError?.('客户端工具调用轮次超限，已中止续轮')
+      return
+    }
+    agent.setMessages(await runClientTools(roundResult.pending, executors, handlers))
+  }
+}
+
+/** 逐个运行客户端工具执行器并构造增量回传的工具结果消息（服务端已记录本轮 user 与模型调用，只补结果） */
+async function runClientTools(
+  calls: AgentToolCallInfo[],
+  executors: Map<string, AgentClientTool['execute']>,
+  handlers: AgentChatHandlers,
+): Promise<Message[]> {
+  const toolMessages: Message[] = []
+  for (const call of calls) {
+    const invoke = executors.get(call.name)
+    let result: unknown
+    try {
+      result = invoke ? await invoke(call.args ?? {}) : { error: '该工具未注册前端执行器', tool: call.name }
+    } catch (error) {
+      result = { error: error instanceof Error ? error.message : String(error) }
+    }
+    handlers.onClientToolResult?.({ id: call.id, name: call.name, result })
+    toolMessages.push({
+      id: crypto.randomUUID(),
+      role: 'tool',
+      toolCallId: call.id,
+      content: JSON.stringify(result ?? null),
+    })
+  }
+  return toolMessages
+}
+
+/** 一轮 run 的结果：finished=收到 RUN_FINISHED（错误/中止均收不到）；pending=本轮命中的客户端工具调用（按 toolCallId 去重保序） */
+interface AgentRoundResult {
+  finished: boolean
+  pending: AgentToolCallInfo[]
+}
+
+/** 发起一轮 AG-UI run：消费事件流转发 handlers，并收集本轮待执行的客户端工具调用 */
+async function runAgentRound(
+  agent: HttpAgent,
+  toolDefs: Array<{ name: string; description: string; parameters?: Record<string, unknown> }>,
+  handlers: AgentChatHandlers,
+  emit: () => void,
+  segments: Map<string, string>,
+): Promise<AgentRoundResult> {
+  const seen = new Set<string>()
+  const pending: AgentToolCallInfo[] = []
+  let finished = false
+  const clientToolNames = new Set(toolDefs.map((tool) => tool.name))
+
   await agent.runAgent(
-    {},
+    toolDefs.length ? { tools: toolDefs } : {},
     {
       onTextMessageStartEvent: ({ event }) => {
         segments.set(event.messageId, '')
@@ -128,8 +228,14 @@ export async function runAppChat(
         emit()
       },
       onToolCallStartEvent: ({ event }) => handlers.onToolCall?.({ id: event.toolCallId, name: event.toolCallName }),
-      onToolCallEndEvent: ({ event, toolCallName, toolCallArgs }) =>
-        handlers.onToolCallEnd?.({ id: event.toolCallId, name: toolCallName, args: toolCallArgs }),
+      onToolCallEndEvent: ({ event, toolCallName, toolCallArgs }) => {
+        const info: AgentToolCallInfo = { id: event.toolCallId, name: toolCallName, args: toolCallArgs }
+        handlers.onToolCallEnd?.(info)
+        if (clientToolNames.has(toolCallName) && !seen.has(event.toolCallId)) {
+          seen.add(event.toolCallId)
+          pending.push(info)
+        }
+      },
       onCustomEvent: ({ event }) => {
         if (event.name === WORKFLOW_CHAT_EVENT_NAME) {
           handlers.onWorkflowEvent?.(event.value as WorkflowChatEventPayload)
@@ -138,9 +244,12 @@ export async function runAppChat(
         }
       },
       onRunErrorEvent: ({ event }) => handlers.onError?.(event.message),
-      onRunFinishedEvent: () => handlers.onDone?.(),
+      onRunFinishedEvent: () => {
+        finished = true
+      },
     },
   )
+  return { finished, pending }
 }
 
 /** 中止当前对话流 */
