@@ -1,6 +1,10 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Activity } from 'react'
+import { MemoryRouter, Outlet, Route, Routes, useParams } from 'react-router'
+import { disposeTab, TabInfoContext } from '@/layouts/tabContext'
+import { resolveTab } from '@/router/tabIdentity'
+import { useTabStore } from '@/store/tabs'
 import { AppChat } from '../AppChat'
 import {
   createAppSession,
@@ -62,6 +66,17 @@ function renderPage() {
         <Route path="/apps" element={<div data-testid="apps-market" />} />
       </Routes>
     </MemoryRouter>,
+  )
+}
+
+/** 路由会话段探针：对话页嵌在下面，用来断言页面有没有替用户导航 */
+function SessionProbe() {
+  const { sessionId } = useParams()
+  return (
+    <>
+      <span data-testid="route-session">{sessionId ?? ''}</span>
+      <Outlet />
+    </>
   )
 }
 
@@ -1003,5 +1018,117 @@ describe('AppChat（Agent 应用对话页）', () => {
 
     finishers[0]()
     finishers[1]()
+  })
+
+  it('工作标签保活：切到其它标签只是隐藏——进行中的流不中止、切回不重新初始化；被回收才中止', async () => {
+    // 模拟标签出口的驻留状态：对话标签在保活名额内，当前激活的是别的标签
+    const chatKey = 'team:3:app:a1:chat'
+    const chatPath = { pathname: '/team/3/app/a1/chat', search: '' }
+    const tabStore = useTabStore.getState()
+    tabStore.reset()
+    tabStore.setKeepAliveLimit(1)
+    tabStore.open(resolveTab('/apps'), { pathname: '/apps', search: '' })
+    tabStore.open(resolveTab(chatPath.pathname), chatPath)
+    tabStore.open(resolveTab('/apps'), { pathname: '/apps', search: '' })
+
+    let finish!: () => void
+    vi.mocked(runAppChat).mockImplementation(() => new Promise<void>((resolve) => {
+      finish = resolve
+    }))
+
+    // 与 TabOutlet 一致：标签信息经上下文注入，页面挂在 <Activity> 里（隐藏 = 切到其它标签）
+    const harness = (mode: 'visible' | 'hidden') => (
+      <TabInfoContext.Provider value={{ key: chatKey, reloadSeq: 0 }}>
+        <Activity mode={mode}>
+          <MemoryRouter initialEntries={[chatPath.pathname]}>
+            <Routes>
+              <Route path="/team/:teamId/app/:appId/chat/:sessionId?" element={<AppChat />} />
+            </Routes>
+          </MemoryRouter>
+        </Activity>
+      </TabInfoContext.Provider>
+    )
+    const { rerender, unmount } = render(harness('visible'))
+    await waitFor(() => expect(screen.getByText('第一段对话')).toBeInTheDocument())
+    fireEvent.change(screen.getByPlaceholderText(/发消息给/), { target: { value: '问题 A' } })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+    await waitFor(() => expect(runAppChat).toHaveBeenCalledTimes(1))
+
+    // 切到其它标签（隐藏）：流不中止
+    rerender(harness('hidden'))
+    expect(abortAppChat).not.toHaveBeenCalled()
+
+    // 切回（重新显示）：初始化副作用会重新执行，但现场还在——仍是该会话的对话视图，不再拉应用详情
+    rerender(harness('visible'))
+    await waitFor(() => expect(screen.getByText('问题 A')).toBeInTheDocument())
+    expect(document.querySelector('.moai-chat__main.is-landing')).toBeNull()
+    expect(getAppDetail).toHaveBeenCalledTimes(1)
+    expect(abortAppChat).not.toHaveBeenCalled()
+    // 标签上的「生成中」标记：流未结束为真
+    expect(useTabStore.getState().tabs.find((tab) => tab.key === chatKey)?.busy).toBe(true)
+
+    // 隐藏期间被挤出保活名额：出口通知回收，流被中止（只一次）
+    rerender(harness('hidden'))
+    act(() => disposeTab(chatKey))
+    expect(abortAppChat).toHaveBeenCalledTimes(1)
+    unmount()
+    expect(abortAppChat).toHaveBeenCalledTimes(1)
+
+    tabStore.reset()
+    tabStore.setKeepAliveLimit(0)
+    finish()
+  })
+
+  it('发送后会话创建返回前已切到其它标签：不替用户导航，会话地址只记到标签上', async () => {
+    const chatKey = 'team:3:app:a1:chat'
+    const chatPath = { pathname: '/team/3/app/a1/chat', search: '' }
+    const tabStore = useTabStore.getState()
+    tabStore.reset()
+    tabStore.setKeepAliveLimit(1)
+    tabStore.open(resolveTab('/apps'), { pathname: '/apps', search: '' })
+    tabStore.open(resolveTab(chatPath.pathname), chatPath)
+    // 激活的是首页：对话页隐藏保活中（地址栏在 /apps）
+    tabStore.open(resolveTab('/apps'), { pathname: '/apps', search: '' })
+    const originalUrl = window.location.href
+    window.history.replaceState({}, '', '/apps')
+    vi.mocked(runAppChat).mockResolvedValue(undefined)
+
+    // 路由里的会话段探针：页面有没有替用户导航，看它变不变
+    const probe = () => (
+      <TabInfoContext.Provider value={{ key: chatKey, reloadSeq: 0 }}>
+        <MemoryRouter initialEntries={[chatPath.pathname]}>
+          <Routes>
+            <Route path="/team/:teamId/app/:appId/chat" element={<SessionProbe />}>
+              <Route path=":sessionId?" element={<AppChat />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </TabInfoContext.Provider>
+    )
+    const send = async () => {
+      await waitFor(() => expect(screen.getByText('第一段对话')).toBeInTheDocument())
+      fireEvent.change(screen.getByPlaceholderText(/发消息给/), { target: { value: '问题 A' } })
+      fireEvent.click(screen.getByRole('button', { name: '发送' }))
+      await waitFor(() => expect(runAppChat).toHaveBeenCalledTimes(1))
+    }
+
+    const hidden = render(probe())
+    await send()
+    // 流照常发出；路由没动（仍是新建对话态的地址），会话地址记到标签上，点回标签即到
+    await waitFor(() => expect(useTabStore.getState().tabs.find((tab) => tab.key === chatKey)?.pathname).toBe(`${chatPath.pathname}/s2`))
+    expect(screen.getByTestId('route-session')).toHaveTextContent('')
+    hidden.unmount()
+
+    // 对照：地址栏仍在本页时照旧导航到会话地址
+    window.history.replaceState({}, '', chatPath.pathname)
+    tabStore.open(resolveTab(chatPath.pathname), chatPath)
+    vi.mocked(runAppChat).mockClear()
+    render(probe())
+    await send()
+    await waitFor(() => expect(screen.getByTestId('route-session')).toHaveTextContent('s2'))
+
+    window.history.replaceState({}, '', originalUrl)
+    tabStore.reset()
+    tabStore.setKeepAliveLimit(0)
   })
 })

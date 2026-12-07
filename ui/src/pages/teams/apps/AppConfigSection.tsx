@@ -1158,7 +1158,7 @@ export function AppConfigSection({ teamId, appId, detail, loading, canManage, co
         xs={24}
         lg={11}
         xxl={11}
-        style={{ height: 'calc(100vh - 48px)', minHeight: 480, overflowY: 'auto', paddingRight: spacing.xs }}
+        style={{ height: 'calc(100vh - 48px - var(--moai-tabbar-h, 0px))', minHeight: 480, overflowY: 'auto', paddingRight: spacing.xs }}
       >
         {!canManage && (
           <Alert
@@ -1978,7 +1978,7 @@ export function AppConfigSection({ teamId, appId, detail, loading, canManage, co
         )}
       </Col>
       {/* 右栏调试对话与左栏同一高度基准（视口 - 全局壳 24px×2 内边距），卡片内部弹性布局：消息区滚动、输入区停靠底部 */}
-      <Col xs={24} lg={13} xxl={13} style={{ height: 'calc(100vh - 48px)', minHeight: 480 }}>
+      <Col xs={24} lg={13} xxl={13} style={{ height: 'calc(100vh - 48px - var(--moai-tabbar-h, 0px))', minHeight: 480 }}>
         {isAgent && canManage ? (
           <DSCard
             style={{ height: '100%', display: 'flex', flexDirection: 'column' }}

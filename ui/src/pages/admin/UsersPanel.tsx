@@ -37,8 +37,8 @@ const tabsNavMargin = 16
 const queryBarHeight = controlHeight + spacing.md
 const tableHeaderHeight = 55
 const tablePaginationHeight = 57
-const usersPanelHeight = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + tabsNavMargin}px)`
-const usersPanelTableScrollY = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + tabsNavMargin + queryBarHeight + tableHeaderHeight + tablePaginationHeight + tableCardChromeHeight}px)`
+const usersPanelHeight = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + tabsNavMargin}px - var(--moai-tabbar-h, 0px))`
+const usersPanelTableScrollY = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + tabsNavMargin + queryBarHeight + tableHeaderHeight + tablePaginationHeight + tableCardChromeHeight}px - var(--moai-tabbar-h, 0px))`
 
 interface PasswordFormValues {
   newPassword: string

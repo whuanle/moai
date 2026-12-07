@@ -47,8 +47,8 @@ const tabsBarHeight = 46 + 16
 const queryBarHeight = controlHeight + spacing.md
 const tableHeaderHeight = 55
 const tablePaginationHeight = 57
-const panelHeight = `calc(100vh - ${pageVerticalPadding + tabsBarHeight}px)`
-const panelTableScrollY = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + queryBarHeight + tableHeaderHeight + tablePaginationHeight + tableCardChromeHeight}px)`
+const panelHeight = `calc(100vh - ${pageVerticalPadding + tabsBarHeight}px - var(--moai-tabbar-h, 0px))`
+const panelTableScrollY = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + queryBarHeight + tableHeaderHeight + tablePaginationHeight + tableCardChromeHeight}px - var(--moai-tabbar-h, 0px))`
 // 弹窗内容限高（默认 top 100px + 标题/底部按钮与上下留白约 160px），表单过长时仅 body 内部滚动，标题与按钮保持可见
 const modalBodyStyle = { maxHeight: 'calc(100vh - 260px)', overflowY: 'auto' } as const
 

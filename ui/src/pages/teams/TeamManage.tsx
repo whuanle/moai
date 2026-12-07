@@ -2,28 +2,16 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Avatar, Button, Form, Input, Layout, Menu, Popconfirm, Space, Tag, Typography } from 'antd'
 import type { MenuProps, TableColumnsType } from 'antd'
 import {
-  AppstoreAddOutlined,
-  AppstoreOutlined,
-  BookOutlined,
-  CloudServerOutlined,
-  ClusterOutlined,
-  DeploymentUnitOutlined,
-  GlobalOutlined,
-  KeyOutlined,
   MinusCircleOutlined,
-  ProfileOutlined,
-  RobotOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
-  SettingOutlined,
   StopOutlined,
-  TeamOutlined,
-  ThunderboltOutlined,
   UserAddOutlined,
   UserSwitchOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
+import { DEFAULT_TEAM_SECTION, adminOnlyTeamSections, teamSectionKeys, teamSections, type TeamSectionKey } from '@/router/teamSections'
 import { AvatarUpload, Card as DSCard, DataTable, feedback, Page, QueryBar, SiderHeader } from '@/design-system'
 import { spacing } from '@/design-system/theme'
 import { useAppStore } from '@/store/app'
@@ -62,18 +50,18 @@ const ROLE_OWNER = 2
 const ROLE_ADMIN = 1
 const ROLE_MEMBER = 0
 
-/** 分区顺序：成员可见的使用分区在前，Owner/Admin 管理分区在后 */
-const SECTION_KEYS = ['apps', 'prompts', 'skills', 'agents', 'knowledge', 'knowledgegraph', 'externalApps', 'accessApps', 'members', 'channels', 'plugins', 'variables', 'timers', 'settings'] as const
-type SectionKey = (typeof SECTION_KEYS)[number]
+/** 分区顺序、图标与文案统一登记在 router/teamSections（工作标签的团队分组按同一份归并） */
+type SectionKey = TeamSectionKey
+const SECTION_KEYS: readonly TeamSectionKey[] = teamSectionKeys
 
 /** 进入团队默认落在内部应用 */
-const DEFAULT_SECTION: SectionKey = 'apps'
+const DEFAULT_SECTION: SectionKey = DEFAULT_TEAM_SECTION
 
 /**
  * 仅团队 Owner/Admin 可见的管理分区。
  * 普通成员进入团队只能「使用」：可见 内部应用 / 提示词 / 技能 / 知识库 / 知识图谱，看不到团队管理与应用配置入口。
  */
-const ADMIN_ONLY_SECTIONS: SectionKey[] = ['externalApps', 'accessApps', 'members', 'channels', 'plugins', 'variables', 'timers', 'settings']
+const ADMIN_ONLY_SECTIONS: readonly TeamSectionKey[] = adminOnlyTeamSections
 
 interface TeamDetail {
   teamId?: string | number | null
@@ -373,27 +361,16 @@ export function TeamManage() {
     [t, isOwner, detail, currentUserId],
   )
 
-  /** 成员可用分区菜单（key 须与 SECTION_KEYS / ADMIN_ONLY_SECTIONS 保持同步） */
-  const memberMenuItems = [
-    { key: 'apps', icon: <AppstoreOutlined />, label: t('team.apps') },
-    { key: 'prompts', icon: <ProfileOutlined />, label: t('team.prompts') },
-    { key: 'skills', icon: <ThunderboltOutlined />, label: t('team.skills') },
-    { key: 'agents', icon: <DeploymentUnitOutlined />, label: t('team.teamAgents') },
-    { key: 'knowledge', icon: <BookOutlined />, label: t('team.knowledge') },
-    { key: 'knowledgegraph', icon: <ClusterOutlined />, label: t('team.knowledgeGraph') },
-  ].filter((item) => visibleSections.includes(item.key as SectionKey))
+  /** 当前角色可见的分区菜单（使用分区在前、管理分区在后，定义见 router/teamSections） */
+  const sectionMenuItems = teamSections
+    .filter((section) => visibleSections.includes(section.key))
+    .map((section) => ({ key: section.key, icon: section.icon, label: t(section.labelKey) }))
+  const isAdminSection = (key: string) => ADMIN_ONLY_SECTIONS.includes(key as SectionKey)
+  /** 成员可用分区菜单 */
+  const memberMenuItems = sectionMenuItems.filter((item) => !isAdminSection(item.key))
 
   /** Owner/Admin 管理分区菜单 */
-  const adminMenuItems = [
-    { key: 'externalApps', icon: <GlobalOutlined />, label: t('team.externalApps') },
-    { key: 'accessApps', icon: <KeyOutlined />, label: t('team.accessApps') },
-    { key: 'members', icon: <TeamOutlined />, label: t('team.membersTitle') },
-    { key: 'channels', icon: <CloudServerOutlined />, label: t('team.channels') },
-    { key: 'plugins', icon: <AppstoreAddOutlined />, label: t('team.managePlugins') },
-    { key: 'variables', icon: <KeyOutlined />, label: t('team.manageVariables') },
-    { key: 'timers', icon: <RobotOutlined />, label: t('team.timers') },
-    { key: 'settings', icon: <SettingOutlined />, label: t('team.settings') },
-  ].filter((item) => visibleSections.includes(item.key as SectionKey))
+  const adminMenuItems = sectionMenuItems.filter((item) => isAdminSection(item.key))
 
   /** 普通成员只见使用分区平铺；Owner/Admin 以分隔线+分组标题把管理分区与使用分区隔离 */
   const menuItems: Required<MenuProps>['items'] = isAdminPlus

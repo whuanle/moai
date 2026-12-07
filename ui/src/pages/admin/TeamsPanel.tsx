@@ -27,8 +27,8 @@ const tabsNavMargin = 16
 const toolbarHeight = controlHeight + spacing.md
 const tableHeaderHeight = 55
 const tablePaginationHeight = 57
-const teamsPanelHeight = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + tabsNavMargin}px)`
-const teamsPanelTableScrollY = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + tabsNavMargin + toolbarHeight + tableHeaderHeight + tablePaginationHeight + tableCardChromeHeight}px)`
+const teamsPanelHeight = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + tabsNavMargin}px - var(--moai-tabbar-h, 0px))`
+const teamsPanelTableScrollY = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + tabsNavMargin + toolbarHeight + tableHeaderHeight + tablePaginationHeight + tableCardChromeHeight}px - var(--moai-tabbar-h, 0px))`
 
 /** 禁用状态筛选项 */
 type StatusFilter = 'all' | 'normal' | 'disabled'

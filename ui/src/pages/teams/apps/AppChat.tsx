@@ -24,6 +24,9 @@ import { useNavigate, useParams } from 'react-router'
 import type { HttpAgent } from '@ag-ui/client'
 import { feedback } from '@/design-system'
 import { useAppStore } from '@/store/app'
+import { useTabStore } from '@/store/tabs'
+import { useTabDisposed, useTabInfo } from '@/layouts/tabContext'
+import { useSetTabBusy, useTabTitle } from '@/layouts/useTabMeta'
 import { resolveStorageUrl } from '@/utils/storage'
 import { formatDateTime } from '@/utils/datetime'
 import { formatTokenCount } from '@/utils/format'
@@ -125,6 +128,12 @@ export function AppChat() {
   const userInfo = useAppStore((state) => state.userInfo)
 
   const agentsRef = useRef(new Map<string, HttpAgent>())
+  // 本页所属的工作标签：保活隐藏期间（用户已切到其它标签）发起的地址同步不能替用户导航
+  const tabInfo = useTabInfo()
+  // 本页面实例已完成初始化的应用：工作标签保活切回时副作用重新执行，据此跳过重置
+  const initedAppRef = useRef('')
+  // 进行中的流个数（跨会话并行）：驱动标签上的「生成中」标记
+  const sendingCountRef = useRef(0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<TextAreaRef | null>(null)
 
@@ -181,6 +190,9 @@ export function AppChat() {
   const [topExperts, setTopExperts] = useState<PromptItem[]>([])
 
   const appName = detail?.name ?? ''
+  // 工作标签标题跟随应用名
+  useTabTitle(appName)
+  const setTabBusy = useSetTabBusy()
   const appAvatar = resolveStorageUrl(detail?.avatarPath ?? null)
   const userName = userInfo?.nickName || userInfo?.userName || 'U'
   const userAvatar = resolveStorageUrl(userInfo?.avatar ?? null)
@@ -252,6 +264,12 @@ export function AppChat() {
 
   useEffect(() => {
     if (!appId) return
+    // 工作标签保活切回：副作用重新执行，但本页只是被隐藏过——现场与进行中的流都在，只刷新会话列表
+    if (initedAppRef.current === appId) {
+      void loadSessions()
+      return
+    }
+    initedAppRef.current = appId
     // 应用切换：中止上一应用的全部并行会话并清空现场（同应用挂载时为空操作）
     const agents = agentsRef.current
     for (const agent of agents.values()) abortAppChat(agent)
@@ -259,6 +277,7 @@ export function AppChat() {
     setActiveSessionId('')
     setMessagesBySession({})
     setSendingBySession({})
+    sendingCountRef.current = 0
     setRunStates({})
     setContextUsageBySession({})
     setExperts([])
@@ -269,11 +288,15 @@ export function AppChat() {
       .catch(() => undefined)
       .finally(() => setLoading(false))
     void loadSessions()
-    return () => {
-      for (const agent of agents.values()) abortAppChat(agent)
-      agents.clear()
-    }
   }, [appId, loadSessions])
+
+  // 离开本页（关闭标签 / 进入其它分区）才中止全部进行中的流。
+  // 工作标签保活下切到其它标签只是隐藏本页：流继续、现场保留，切回后接着用；
+  // 隐藏期间被回收不会再触发副作用的清理，统一走 useTabDisposed 的回收通知
+  useTabDisposed(() => {
+    for (const agent of agentsRef.current.values()) abortAppChat(agent)
+    agentsRef.current.clear()
+  })
 
   // 用户级应用配置：作为新会话的默认专家与工具审批模式；技能勾选在服务端取默认集交集生效（流程应用不适用）
   useEffect(() => {
@@ -392,6 +415,23 @@ export function AppChat() {
       )
     },
     [chatBase, navigate],
+  )
+
+  /**
+   * 异步流程收尾时同步会话地址（会话创建 / 删除接口返回之后）。
+   * 等待期间用户可能已切到其它标签：隐藏或已卸载的页面不能替用户导航；
+   * 标签还在时只把地址记到标签上，点回标签即到该地址。
+   * 「当前显示的是哪一页」以地址栏为准：标签状态要等路由提交后才更新，而会话接口可能在那之前就返回
+   */
+  const syncSessionUrl = useCallback(
+    (sessionId: string, options?: { replace?: boolean }) => {
+      if (!tabInfo.key || window.location.pathname.startsWith(chatBase)) {
+        navigateSession(sessionId, options)
+        return
+      }
+      useTabStore.getState().setPath(tabInfo.key, sessionId ? `${chatBase}/${sessionId}` : chatBase)
+    },
+    [chatBase, navigateSession, tabInfo.key],
   )
 
   const selectSession = useCallback(async (sessionId: string, promptId?: number) => {
@@ -516,7 +556,7 @@ export function AppChat() {
           setUiPanel({ items: [], activeKey: null, open: false })
           // 删除的是地址栏所指会话：回到新对话态地址
           if (urlSessionId === sessionId) {
-            navigateSession('', { replace: true })
+            syncSessionUrl('', { replace: true })
           }
         }
         await loadSessions()
@@ -524,7 +564,7 @@ export function AppChat() {
         // 错误已由全局请求中间件统一提示
       }
     },
-    [activeSessionId, cleanupSessionStream, loadSessions, navigateSession, urlSessionId],
+    [activeSessionId, cleanupSessionStream, loadSessions, syncSessionUrl, urlSessionId],
   )
 
   /** 审批模式下无需审批卡的工具：审批策略自动放通（六类绑定资源白名单/沙箱开关解析出的工具名与前缀） */
@@ -597,7 +637,7 @@ export function AppChat() {
       creatingSessionRef.current = false
       setActiveSessionId(sessionId)
       if (urlSessionId !== sessionId) {
-        navigateSession(sessionId)
+        syncSessionUrl(sessionId)
       }
       // 立即刷新侧栏（不等流结束）：新会话尽早就位，标题随后端 AI 提炼更新
       void loadSessions()
@@ -649,6 +689,8 @@ export function AppChat() {
     resetAttachments()
     setSendingBySession((prev) => ({ ...prev, [sessionId]: true }))
     setRunStates((prev) => ({ ...prev, [sessionId]: createWorkflowRunState(true) }))
+    sendingCountRef.current += 1
+    setTabBusy(true)
 
     // 用户所选对话模型/团队智能体随每轮下发（后端校验须在可选/绑定列表内，否则回退默认）；未切换时不携带
     const agent = createAppChatAgent(appId, sessionId, {
@@ -720,6 +762,8 @@ export function AppChat() {
       patchMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: t('appChat.runError') } : m)))
     } finally {
       agentsRef.current.delete(sessionId)
+      sendingCountRef.current = Math.max(0, sendingCountRef.current - 1)
+      setTabBusy(sendingCountRef.current > 0)
       setSendingBySession((prev) => {
         if (!(sessionId in prev)) return prev
         const next = { ...prev }
@@ -731,7 +775,7 @@ export function AppChat() {
       void refreshContextUsage(sessionId)
       void loadSessions()
     }
-  }, [activeSending, activeSessionId, appId, approvalMode, attachments, input, isExemptTool, loadSessions, navigateSession, openingMessage, openUiPanelItem, refreshContextUsage, resetAttachments, selectedChatModelId, selectedChatTeamAgentId, selectedPromptId, t, urlSessionId])
+  }, [activeSending, activeSessionId, appId, approvalMode, attachments, input, isExemptTool, loadSessions, openingMessage, openUiPanelItem, refreshContextUsage, resetAttachments, selectedChatModelId, selectedChatTeamAgentId, selectedPromptId, setTabBusy, syncSessionUrl, t, urlSessionId])
 
   // 停止仅作用于当前会话的流（后台并行会话不受影响）；流收尾与现场清理由 send 的 finally 兜底
   const stop = useCallback(() => {

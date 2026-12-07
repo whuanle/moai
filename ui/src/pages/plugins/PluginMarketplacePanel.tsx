@@ -13,10 +13,10 @@ import {
 const { Text } = Typography
 
 // 在线插件页嵌在 Plugins 的 Tabs 内：整页不滚动，卡片列表内部滚动、分页固定在底部
-// AppLayout Content 上下 padding 24*2 + antd 顶部 Tabs（导航 46 + 默认下间距 16）
+// AppLayout Content 上下 padding 24*2 + antd 顶部 Tabs（导航 46 + 默认下间距 16）+ 顶部标签栏（CSS 变量）
 const pageVerticalPadding = spacing.lg * 2
 const tabsBarHeight = 46 + 16
-const panelHeight = `calc(100vh - ${pageVerticalPadding + tabsBarHeight}px)`
+const panelHeight = `calc(100vh - ${pageVerticalPadding + tabsBarHeight}px - var(--moai-tabbar-h, 0px))`
 
 /** 在线插件目录默认每页条数与可选页数（分页组件支持自定义切换） */
 const DEFAULT_PAGE_SIZE = 20

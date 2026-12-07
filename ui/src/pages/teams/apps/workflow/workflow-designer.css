@@ -3,8 +3,8 @@
 .wf-designer {
   display: flex;
   flex-direction: column;
-  /* 设计路由下全局 Layout 内边距为 0，画布撑满整个视口（FastGPT 式全屏） */
-  height: 100vh;
+  /* 设计路由下全局 Layout 内边距为 0，画布撑满顶部标签栏以下的视口（FastGPT 式全屏；标签栏高度由 AppLayout 写入 CSS 变量） */
+  height: calc(100vh - var(--moai-tabbar-h, 0px));
   min-height: 480px;
   overflow: hidden;
   background: var(--wfd-bg);

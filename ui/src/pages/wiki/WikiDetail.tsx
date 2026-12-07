@@ -11,6 +11,7 @@ import { Alert, AutoComplete, Button, Form, Input, Layout, Menu, Popconfirm, Pro
 import type { MenuProps } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
+import { useTabTitle } from '@/layouts/useTabMeta'
 import { AvatarUpload, Card, feedback, Page, SiderHeader } from '@/design-system'
 import { spacing } from '@/design-system/theme'
 import {
@@ -89,6 +90,8 @@ export function WikiDetail() {
 
   const [loading, setLoading] = useState(true)
   const [wiki, setWiki] = useState<WikiDetail | null>(null)
+  // 工作标签标题跟随知识库名
+  useTabTitle(wiki?.name)
   const [saving, setSaving] = useState(false)
   const [embeddingSaving, setEmbeddingSaving] = useState(false)
   const [rerankSaving, setRerankSaving] = useState(false)

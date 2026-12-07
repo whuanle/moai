@@ -349,7 +349,7 @@ export function PromptEditor() {
           mode={mode}
           placeholder={t('prompt.editorPlaceholder')}
           maxLength={CONTENT_MAX}
-          style={{ height: 'calc(100vh - 242px)', minHeight: 420 }}
+          style={{ height: 'calc(100vh - 242px - var(--moai-tabbar-h, 0px))', minHeight: 420 }}
         />
       )}
     </Page>

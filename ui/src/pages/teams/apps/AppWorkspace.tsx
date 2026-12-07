@@ -8,6 +8,7 @@ import { Page, SiderHeader } from '@/design-system'
 import { fontSize, spacing } from '@/design-system/theme'
 import { formatAppVersion } from '@/utils/appVersion'
 import { useShellStore } from '@/store/shell'
+import { useTabTitle } from '@/layouts/useTabMeta'
 import { getAppDetail } from '@/api/app'
 import { resolveStorageUrl } from '@/utils/storage'
 import { AppAccessSection } from './AppAccessSection'
@@ -61,6 +62,8 @@ export function AppWorkspace() {
   const [detail, setDetail] = useState<AppDetail | null>(null)
   // 配置状态（0=草稿有未发布变更 1=一致）：由配置分区加载/保存/重新发布时上报，配置区警告条据此展示「重新发布」
   const [configStatus, setConfigStatus] = useState<number | null>(null)
+  // 工作标签标题跟随应用名
+  useTabTitle(detail?.name)
 
   const canManage = (detail?.myRole ?? -1) > ROLE_MEMBER
   const isAgent = detail?.appType !== 'workflow'
@@ -328,15 +331,15 @@ export function AppWorkspace() {
         </div>
       ) : detail?.appId ? (
         <Layout style={{ background: 'transparent', gap: spacing.md }}>
-          {/* 侧栏钉在视口内（48 = AppLayout 全局上下内边距 24×2）：高度恒为视口内容区高度，
-              不随右侧内容拉伸——发布状态/版本信息始终吸底；右侧内容照常随页面滚动，侧栏 sticky 吸顶 */}
+          {/* 侧栏钉在视口内（48 = AppLayout 全局上下内边距 24×2；另让出吸顶的顶部标签栏）：
+              高度恒为视口内容区高度，不随右侧内容拉伸——发布状态/版本信息始终吸底；右侧内容照常随页面滚动，侧栏 sticky 吸顶 */}
           <Sider
             width={200}
             style={{
               background: 'transparent',
               position: 'sticky',
-              top: 24,
-              height: 'calc(100vh - 48px)',
+              top: 'calc(24px + var(--moai-tabbar-h, 0px))',
+              height: 'calc(100vh - 48px - var(--moai-tabbar-h, 0px))',
               alignSelf: 'flex-start',
               overflowY: 'auto',
             }}

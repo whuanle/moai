@@ -7,6 +7,7 @@ import { ApartmentOutlined, ApiOutlined, ClusterOutlined, ExperimentOutlined, Im
 import { BackLink, Card, Page, SiderHeader } from '@/design-system'
 import { spacing } from '@/design-system/theme'
 import { resolveStorageUrl } from '@/utils/storage'
+import { useTabTitle } from '@/layouts/useTabMeta'
 
 import { getKnowledgeGraphDetail, type KnowledgeGraphDetail as GraphDetail } from '@/api/knowledgeGraph'
 import { KnowledgeGraphCanvas } from './KnowledgeGraphCanvas'
@@ -34,6 +35,8 @@ export function KnowledgeGraphDetail() {
   const graphId = Number(params.graphId)
   const rawSection = params.section
   const [graph, setGraph] = useState<GraphDetail | null>(null)
+  // 工作标签标题跟随图谱名
+  useTabTitle(graph?.name)
 
   const load = useCallback(async () => {
     if (!Number.isFinite(graphId) || graphId <= 0) return

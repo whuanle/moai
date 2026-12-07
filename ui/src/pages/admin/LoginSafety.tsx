@@ -37,8 +37,8 @@ const tabsBarHeight = 46 + 16
 const queryBarHeight = controlHeight + spacing.md
 const tableHeaderHeight = 55
 const tablePaginationHeight = 57
-const panelHeight = `calc(100vh - ${pageVerticalPadding + tabsBarHeight}px)`
-const panelTableScrollY = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + queryBarHeight + tableHeaderHeight + tablePaginationHeight + tableCardChromeHeight}px)`
+const panelHeight = `calc(100vh - ${pageVerticalPadding + tabsBarHeight}px - var(--moai-tabbar-h, 0px))`
+const panelTableScrollY = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + queryBarHeight + tableHeaderHeight + tablePaginationHeight + tableCardChromeHeight}px - var(--moai-tabbar-h, 0px))`
 
 /** 风险等级 → 展示 Tag */
 function renderRiskLevel(level: number | undefined, t: (key: string) => string) {

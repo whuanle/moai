@@ -36,8 +36,8 @@ vi.mock('@/api/settings', () => ({
 
 ## 3. 路由与样册页维护注意
 
-- 概览页 `/dashboard` 已下线（2026-09-28）：登录后首页为应用市场 `/apps`，`/dashboard` 仅保留重定向兜底；侧边栏菜单与高亮映射在 `AppSider.tsx` 的 `mainNav`/`pathToKey`。
-- 新增真实页面在 `router/index.tsx` 受保护 children 注册并同步 `AppSider.pathToKey`。
+- 概览页 `/dashboard` 已下线（2026-09-28）：登录后首页为应用市场 `/apps`，`/dashboard` 仅保留重定向兜底；侧边栏菜单与高亮映射在 `layouts/navItems.tsx` 的 `mainNav`/`resolveMenuKey`。
+- 新增真实页面在 `router/index.tsx` 受保护 children 注册并同步 `navItems.tsx` 的 `exactPathToKey`（否则该页在标签栏里按地址单独成标签）。
 - `/design-system` 是**公开路由**：不得放真实业务数据/敏感信息；新增演示区块可后补 `ds.*` 词条。
 
 ## 4. 排障

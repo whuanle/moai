@@ -1,25 +1,4 @@
-import {
-  ApiOutlined,
-  ApartmentOutlined,
-  BellOutlined,
-  ClusterOutlined,
-  DatabaseOutlined,
-  DeploymentUnitOutlined,
-  AppstoreAddOutlined,
-  AppstoreOutlined,
-  AuditOutlined,
-  CloudServerOutlined,
-  DownOutlined,
-  FileSearchOutlined,
-  LogoutOutlined,
-  SettingOutlined,
-  ShopOutlined,
-  TagsOutlined,
-  TeamOutlined,
-  ThunderboltOutlined,
-  TranslationOutlined,
-  UserOutlined,
-} from '@ant-design/icons'
+import { BellOutlined, DownOutlined, LogoutOutlined, SettingOutlined, TranslationOutlined, UserOutlined } from '@ant-design/icons'
 import { Avatar, Badge, Button, Dropdown, Layout, Select, Tooltip, Typography, theme as antdTheme } from 'antd'
 import type { MenuProps } from 'antd'
 import { useEffect, useState } from 'react'
@@ -28,6 +7,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { AppLogo } from '@/layouts/components/AppLogo'
 import { useMenuBadges } from '@/layouts/useMenuBadges'
 import { useSystemName } from '@/layouts/useSystemLogo'
+import { adminNav, mainNav, resolveMenuKey, subsystemsNavItem, type NavItem } from '@/layouts/navItems'
 import './AppSider.css'
 import { themePresetList, themePresets, type ThemeKey } from '@/design-system/theme'
 import { getAvailableSubsystems, type AvailableSubsystemItem } from '@/api/subsystem'
@@ -39,56 +19,6 @@ import { useBadgeStore } from '@/store/badges'
 import { useNotificationStore } from '@/store/notification'
 
 const { Sider } = Layout
-
-interface NavItem {
-  key: string
-  icon: React.ReactNode
-  labelKey: string
-  path: string
-}
-
-const mainNav: NavItem[] = [
-  { key: 'apps', icon: <AppstoreOutlined />, labelKey: 'nav.apps', path: '/apps' },
-  { key: 'promptMarket', icon: <ShopOutlined />, labelKey: 'nav.promptMarket', path: '/prompt-market' },
-  { key: 'skillMarket', icon: <ThunderboltOutlined />, labelKey: 'nav.skillMarket', path: '/skill-market' },
-  { key: 'memory', icon: <DatabaseOutlined />, labelKey: 'nav.memory', path: '/memory' },
-  { key: 'team', icon: <TeamOutlined />, labelKey: 'nav.team', path: '/team' },
-]
-
-const adminNav: NavItem[] = [
-  { key: 'plugin', icon: <AppstoreAddOutlined />, labelKey: 'nav.plugin', path: '/plugin' },
-  { key: 'classify', icon: <TagsOutlined />, labelKey: 'nav.classify', path: '/classify' },
-  { key: 'adminTeams', icon: <ApartmentOutlined />, labelKey: 'nav.adminTeams', path: '/admin/teams' },
-  { key: 'adminIntegrations', icon: <DeploymentUnitOutlined />, labelKey: 'nav.adminIntegrations', path: '/admin/integrations' },
-  { key: 'logEvents', icon: <FileSearchOutlined />, labelKey: 'nav.logEvents', path: '/admin/loginsafety' },
-  { key: 'notificationCenter', icon: <BellOutlined />, labelKey: 'nav.notificationCenter', path: '/admin/notifications' },
-  { key: 'publications', icon: <AuditOutlined />, labelKey: 'nav.publications', path: '/publications' },
-  { key: 'models', icon: <CloudServerOutlined />, labelKey: 'nav.channel', path: '/models' },
-  { key: 'oauthconnect', icon: <ApiOutlined />, labelKey: 'nav.oauthconnect', path: '/oauthconnect' },
-  { key: 'settings', icon: <SettingOutlined />, labelKey: 'nav.settings', path: '/settings' },
-]
-
-const pathToKey: Record<string, string> = {
-  '/apps': 'apps',
-  '/subsystems': 'subsystems',
-  '/prompts': 'promptMarket',
-  '/prompt-market': 'promptMarket',
-  '/skills': 'skillMarket',
-  '/skill-market': 'skillMarket',
-  '/memory': 'memory',
-  '/team': 'team',
-  '/plugin': 'plugin',
-  '/classify': 'classify',
-  '/admin/teams': 'adminTeams',
-  '/admin/integrations': 'adminIntegrations',
-  '/admin/subsystems': 'adminIntegrations',
-  '/admin/loginsafety': 'logEvents',
-  '/admin/notifications': 'notificationCenter',
-  '/publications': 'publications',
-  '/models': 'models',
-  '/oauthconnect': 'oauthconnect',
-  '/settings': 'settings',
-}
 
 const localeOptions = [
   { label: '简体中文', value: 'zh-CN' },
@@ -128,14 +58,8 @@ export function AppSider() {
 
   const unreadCount = useNotificationStore((state) => state.unreadCount)
   // 一级菜单不再展示知识库/知识图谱，统一从团队详情分区进入
-  // 提示词编辑器等 /prompts 子路径归入「提示词市场」高亮，技能中心（市场/我的）归入「技能市场」高亮
-  const selectedKey =
-    pathToKey[location.pathname]
-    ?? (location.pathname.startsWith('/prompts')
-      ? 'promptMarket'
-      : location.pathname.startsWith('/skill')
-        ? 'skillMarket'
-        : '')
+  // 选中态与标签归并共用 resolveMenuKey（精确映射 + 前缀归组）
+  const selectedKey = resolveMenuKey(location.pathname)
   const isDark = themePresets[themeKey].mode === 'dark'
   const dividerColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(16, 24, 40, 0.08)'
 
@@ -197,10 +121,7 @@ export function AppSider() {
   const visibleAdminNav = adminNav.filter((item) => (item.key !== 'settings' && item.key !== 'adminIntegrations') || isRoot)
 
   // 平台区分组：有可进入的子系统时追加「子系统」入口（放在团队之后，避免挤占默认入口顺序）
-  const platformNav: NavItem[] =
-    subsystems.length > 0
-      ? [...mainNav, { key: 'subsystems', icon: <ClusterOutlined />, labelKey: 'nav.subsystems', path: '/subsystems' }]
-      : mainNav
+  const platformNav: NavItem[] = subsystems.length > 0 ? [...mainNav, subsystemsNavItem] : mainNav
 
   // 自定义导航：替代 antd Menu
   // 风格：整栏统一底色 + 大号中性图标 + 浅主色渐变底激活态（明显但不深）、浅色 hover（token 生成，8 套预设自适应）

@@ -1,0 +1,211 @@
+/* 工作标签栏：吸顶在右侧内容区顶部（页面滚动时始终可见）。
+   颜色全部来自 TabBar 以 token 注入的 CSS 变量（--moai-tabbar-*），随各套主题预设自适应；
+   栏高经 AppLayout 测量后写入 --moai-tabbar-h（43px），页面内按视口高度计算的元素据此让出标签栏。
+   antd Tabs 只提供行为（激活、溢出滚动、键盘与溢出下拉），卡片外观由标签内容（.moai-tab-label）自己画：
+   antd 不支持给单个标签挂样式，而分组色（--moai-tab-group-color）要挂在分组头与组内标签各自的节点上。
+   分组色与底色/文字色混色得到浅底，明暗主题下都可读。 */
+
+/* 吸顶容器：高度由 AppLayout 测量后写入 --moai-tabbar-h */
+.moai-tabbar-sticky {
+  position: sticky;
+  top: 0;
+}
+
+/* 标签内容区不在标签条里渲染（页面由 TabOutlet 承载）；分隔线由吸顶容器统一画 */
+.moai-tabbar.ant-tabs {
+  padding: 4px 8px 0;
+  background: var(--moai-tabbar-bg);
+}
+
+.moai-tabbar.ant-tabs > .ant-tabs-nav {
+  margin: 0;
+}
+
+.moai-tabbar.ant-tabs > .ant-tabs-nav::before {
+  display: none;
+}
+
+.moai-tabbar .ant-tabs-content-holder {
+  display: none;
+}
+
+/* 标签外壳只做布局与溢出测量，不带卡片外观 */
+.moai-tabbar.ant-tabs-card > .ant-tabs-nav .ant-tabs-tab {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+/* antd 自带的关闭按钮在标签内容之外，改由标签内容自带 */
+.moai-tabbar .ant-tabs-tab-remove {
+  display: none;
+}
+
+/* 标签卡片：标签高 38px（4px 上边距 + 38px + 1px 分隔线 = 43px 栏高），不随内容行高变化 */
+.moai-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 38px;
+  padding: 0 8px;
+  max-width: 260px;
+  min-width: 0;
+  background: var(--moai-tabbar-tab-bg);
+  border: 1px solid var(--moai-tabbar-border);
+  border-radius: 8px 8px 0 0;
+  transition: background 0.2s;
+}
+
+.moai-tabbar.ant-tabs-card > .ant-tabs-nav .ant-tabs-tab-active .moai-tab-label {
+  background: var(--moai-tabbar-tab-active-bg);
+}
+
+/* 组内标签：浅分组色底 + 顶边一条分组色；激活标签保持容器底色、顶边加粗 */
+.moai-tab-label-in-group {
+  background: var(--moai-tabbar-tab-bg);
+  background: color-mix(in srgb, var(--moai-tab-group-color) 8%, var(--moai-tabbar-tab-bg));
+  border-top: 2px solid var(--moai-tab-group-color);
+}
+
+.moai-tabbar.ant-tabs-card > .ant-tabs-nav .ant-tabs-tab-active .moai-tab-label-in-group {
+  background: var(--moai-tabbar-tab-active-bg);
+  box-shadow: inset 0 2px 0 var(--moai-tab-group-color);
+}
+
+/* 分组头：圆角胶囊 + 分组色浅底（它不是标签，不会被激活） */
+.moai-tab-group-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 4px 0 10px;
+  max-width: 200px;
+  min-width: 0;
+  background: var(--moai-tabbar-tab-bg);
+  background: color-mix(in srgb, var(--moai-tab-group-color) 18%, var(--moai-tabbar-tab-bg));
+  border: 1px solid var(--moai-tabbar-border);
+  border-color: color-mix(in srgb, var(--moai-tab-group-color) 45%, var(--moai-tabbar-border));
+  border-radius: 8px;
+  color: var(--moai-tabbar-ink);
+  color: color-mix(in srgb, var(--moai-tab-group-color) 62%, var(--moai-tabbar-ink));
+  font-weight: 500;
+}
+
+/* 分组色圆点 */
+.moai-tab-group-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--moai-tab-group-color);
+}
+
+.moai-tab-group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 收起时的标签数 */
+.moai-tab-group-count {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.moai-tab-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 14px;
+  color: var(--moai-tabbar-icon);
+}
+
+.moai-tab-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moai-tab-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* 进行中（对话生成等）：脉动圆点 */
+.moai-tab-dot-busy {
+  background: var(--moai-tabbar-busy);
+  animation: moai-tab-pulse 1.2s ease-in-out infinite;
+}
+
+/* 未保存修改：实心圆点 */
+.moai-tab-dot-dirty {
+  background: var(--moai-tabbar-dirty);
+}
+
+/* 关闭按钮（标签内容自带） */
+.moai-tab-close {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-inline-start: 2px;
+  padding: 1px 6px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--moai-tabbar-close);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.moai-tab-close:hover {
+  color: var(--moai-tabbar-close-hover);
+}
+
+.moai-tab-close:focus-visible {
+  outline: 2px solid var(--moai-tabbar-focus);
+}
+
+/* 溢出下拉里复用同一份标签内容：只留文字，去掉卡片外观与自带的关闭按钮（下拉每项自带关闭按钮） */
+.ant-tabs-dropdown .moai-tab-label,
+.ant-tabs-dropdown .moai-tab-group-label {
+  height: auto;
+  max-width: 240px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: inherit;
+  font-weight: inherit;
+}
+
+.ant-tabs-dropdown .moai-tab-close,
+.ant-tabs-dropdown .moai-tab-dot {
+  display: none;
+}
+
+@keyframes moai-tab-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moai-tab-dot-busy {
+    animation: none;
+  }
+}

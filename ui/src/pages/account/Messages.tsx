@@ -18,11 +18,11 @@ const { Text } = Typography
 
 type ReadFilter = 'all' | 'unread'
 
-// AppLayout Content 上下 padding 24*2 + Page 头部行（Segmented 控件高 36 + 头部下间距 24）
+// AppLayout Content 上下 padding 24*2 + Page 头部行（Segmented 控件高 36 + 头部下间距 24）+ 顶部标签栏（CSS 变量）
 // 消息页自身不产生页面滚动条：列表区内部滚动，分页固定在视口底部
 const pageVerticalPadding = spacing.lg * 2
 const headerRowHeight = controlHeight + spacing.lg
-const panelHeight = `calc(100vh - ${pageVerticalPadding + headerRowHeight}px)`
+const panelHeight = `calc(100vh - ${pageVerticalPadding + headerRowHeight}px - var(--moai-tabbar-h, 0px))`
 
 /** 站内信列表：未读高亮、点击标记已读、批量已读/批量删除、全部已读、删除（软删）；message.new 事件到达时在线刷新 */
 export function Messages() {

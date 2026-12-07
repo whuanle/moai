@@ -33,8 +33,8 @@ const pageVerticalPadding = spacing.lg * 2
 const toolbarHeight = controlHeight + spacing.md
 const tableHeaderHeight = 55
 const tablePaginationHeight = 57
-const publicationsPageHeight = `calc(100vh - ${pageVerticalPadding}px)`
-const publicationsTableScrollY = `calc(100vh - ${pageVerticalPadding + toolbarHeight + tableHeaderHeight + tablePaginationHeight + tableCardChromeHeight}px)`
+const publicationsPageHeight = `calc(100vh - ${pageVerticalPadding}px - var(--moai-tabbar-h, 0px))`
+const publicationsTableScrollY = `calc(100vh - ${pageVerticalPadding + toolbarHeight + tableHeaderHeight + tablePaginationHeight + tableCardChromeHeight}px - var(--moai-tabbar-h, 0px))`
 
 export function Publications() {
   const { t } = useTranslation()

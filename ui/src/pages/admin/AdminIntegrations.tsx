@@ -20,7 +20,8 @@ export function AdminIntegrations() {
     <Page>
       <div
         style={{
-          height: 'calc(100vh - 48px)',
+          // 100vh - 布局上下 padding 24*2 - 顶部标签栏高度（CSS 变量，由 AppLayout 测量写入）
+          height: 'calc(100vh - 48px - var(--moai-tabbar-h, 0px))',
           display: 'flex',
           flexDirection: 'column',
         }}

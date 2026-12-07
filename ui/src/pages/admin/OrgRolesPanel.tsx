@@ -33,11 +33,11 @@ import {
 const { Text } = Typography
 
 // 与 TeamsPanel/UsersPanel 同公式：页面上下内边距（spacing.lg×2）+ Tab 栏高度 + Tab 导航 margin-bottom（16），
-// 面板恰好铺满视口不产生整页滚动（少算 16px 会让整页多出一条滚动条）
+// 面板恰好铺满视口不产生整页滚动（少算 16px 会让整页多出一条滚动条）；顶部标签栏高度经 CSS 变量让出
 const pageVerticalPadding = spacing.lg * 2
 const tabsBarHeight = 46
 const tabsNavMargin = 16
-const rolesPanelHeight = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + tabsNavMargin}px)`
+const rolesPanelHeight = `calc(100vh - ${pageVerticalPadding + tabsBarHeight + tabsNavMargin}px - var(--moai-tabbar-h, 0px))`
 
 // 左栏宽度：默认随树内容自适应（fit-content，杜绝横向滚动条），拖拽手柄可手动调整并记忆
 const ORG_PANEL_MIN_WIDTH = 320
@@ -829,7 +829,7 @@ export function OrgRolesPanel() {
                 loading={membersLoading}
                 pagination={false}
                 sticky
-                scroll={{ x: 900, y: 'calc(100vh - 298px)' }}
+                scroll={{ x: 900, y: 'calc(100vh - 298px - var(--moai-tabbar-h, 0px))' }}
               />
             </div>
           </>

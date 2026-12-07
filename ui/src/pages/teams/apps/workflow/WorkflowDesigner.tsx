@@ -37,6 +37,7 @@ import { createFreeSnapPlugin } from '@flowgram.ai/free-snap-plugin'
 import '@flowgram.ai/free-layout-editor/index.css'
 
 import { FreeLayoutPluginContext } from '@flowgram.ai/free-layout-editor'
+import { useTabDirty } from '@/layouts/useTabMeta'
 import { useWorkflowDesignerStore } from './store'
 import { WorkflowAppHeader } from './WorkflowAppHeader'
 import { CONDITION_PORTS, getNodeTemplate, NODE_CONSTRAINTS, NODE_TEMPLATES } from './constants'
@@ -416,6 +417,8 @@ export function WorkflowDesigner({ teamId, appId, appName, canManage }: Workflow
   const publishing = useWorkflowDesignerStore((s) => s.publishing)
   const running = useWorkflowDesignerStore((s) => s.running)
   const dirty = useWorkflowDesignerStore((s) => s.dirty)
+  // 工作标签上的未保存标记：离开本标签 / 关闭 / 刷新标签前由标签条与离开拦截确认
+  useTabDirty(dirty)
   const version = useWorkflowDesignerStore((s) => s.version)
   const status = useWorkflowDesignerStore((s) => s.status)
   const runResult = useWorkflowDesignerStore((s) => s.runResult)

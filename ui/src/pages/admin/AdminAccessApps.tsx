@@ -49,7 +49,7 @@ const tableHeaderHeight = 55;
 const tablePaginationHeight = 57;
 // 高度预算仅作 scroll.y 兜底：布局高度由 AdminIntegrations.css 的 flex 链分配，
 // 表体内部滚动、分页固定在卡片底部（.admin-integrations-fill 覆盖内联 max-height）
-const accessAppsTableScrollY = `calc(100vh - ${pageVerticalPadding + toolbarHeight + tableHeaderHeight + tablePaginationHeight + tableCardChromeHeight}px)`;
+const accessAppsTableScrollY = `calc(100vh - ${pageVerticalPadding + toolbarHeight + tableHeaderHeight + tablePaginationHeight + tableCardChromeHeight}px - var(--moai-tabbar-h, 0px))`;
 
 interface AccessAppFormValues {
   appType: AccessAppTypeValue;

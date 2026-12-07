@@ -26,7 +26,7 @@
 1. 页面 `ui/src/pages/<domain>/Xxx.tsx`，按 [../frontend-conventions.md](../frontend-conventions.md) 页面规范。
 2. API 封装 `ui/src/api/<domain>.ts`（鉴权/匿名工厂见 [../api-layer/sop.md](../api-layer/sop.md)）。
 3. 注册路由（关键）：受保护页加到 `/` 的 children（RequireAuth+AppLayout 内）；公开页加到顶层与 /login 同级。
-4. i18n：`ui/src/i18n/locales/{zh-CN,en-US}/common.json`；侧边栏入口在 AppSider 的 mainNav/adminNav（admin 仅 `userInfo.isAdmin` 可见）。
+4. i18n：`ui/src/i18n/locales/{zh-CN,en-US}/common.json`；侧边栏入口定义在 `layouts/navItems.tsx` 的 mainNav/adminNav（admin 仅 `userInfo.isAdmin` 可见），由 AppSider 渲染。
 5. 自检：`cd ui && npm run typecheck && npm run lint && npm run test`。
 
 ## 4. 验收流程（认证行为改动后）

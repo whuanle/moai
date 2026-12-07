@@ -747,7 +747,7 @@ export function WikiDocumentDetail() {
           {chunkCount === 0 ? (
             <Alert type="info" showIcon message={t('wiki.doc.previewEmpty')} />
           ) : (
-            <div data-testid="wiki-chunk-card-list" style={{ maxHeight: 'calc(100vh - 360px)', minHeight: 280, overflowY: 'auto', overflowX: 'hidden', paddingRight: spacing.xs }}>
+            <div data-testid="wiki-chunk-card-list" style={{ maxHeight: 'calc(100vh - 360px - var(--moai-tabbar-h, 0px))', minHeight: 280, overflowY: 'auto', overflowX: 'hidden', paddingRight: spacing.xs }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: spacing.md }}>
                 {(detail.items ?? []).map((item) => (
                   <ChunkCard

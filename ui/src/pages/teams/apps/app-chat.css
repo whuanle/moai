@@ -28,7 +28,8 @@
 
   display: flex;
   position: relative;
-  height: 100vh;
+  /* 撑满顶部标签栏以下的视口（标签栏高度由 AppLayout 写入 CSS 变量） */
+  height: calc(100vh - var(--moai-tabbar-h, 0px));
   min-height: 520px;
   overflow: hidden;
   background: var(--mc-bg);
